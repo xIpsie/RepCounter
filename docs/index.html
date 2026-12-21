@@ -66,13 +66,15 @@ const REPS    = "19b10001-e8f2-537e-4f6c-d104768a1214"; // board -> phone: rep c
 const COMMAND = "19b10002-e8f2-537e-4f6c-d104768a1214"; // phone -> board: one byte, see below
 const CMD_RESET = 1;
 const CMD_CALIBRATE = 2;
-const CALIBRATE_MS = 8000; // how long the board measures
+const CALIBRATE_REPS = 3;     // must match the number in the sketch
+const REP_TIMEOUT = 30000;    // give up if no rep comes for this long (ms)
+const CONFIRM_TIMEOUT = 3000; // after the last rep, how long to wait for the board's 0 (ms)
 
 const $ = id => document.getElementById(id);
 let device = null;      // the board we picked
 let command = null;     // the command characteristic, or null if the sketch lacks it
 let reps = null;        // last count we showed
-let calibration = null; // { timer } while calibrating, otherwise null
+let calibration = null; // { done, timer } while calibrating, otherwise null
 let wakeLock = null;
 
 function say(text) { $("msg").textContent = text; }
@@ -100,8 +102,7 @@ function showReps(n) {
 function onReps(event) {
   const n = event.target.value.getInt32(0, true);
   showReps(n);
-  // The board only sends 0 during calibration when it has saved new thresholds.
-  if (calibration && n === 0) endCalibration("Calibrated. Do a few reps to check the count.");
+  if (calibration) onCalibrationRep(n);
 }
 
 // showAll = true lists every Bluetooth device nearby, in case the board isn't recognised.
@@ -168,25 +169,42 @@ async function send(cmd) {
 }
 
 async function calibrate() {
-  calibration = {}; // locks the buttons while we send
+  calibration = { done: 0 }; // locks the buttons
   updateButtons();
-  if (!await send(CMD_CALIBRATE)) return endCalibration($("msg").textContent);
-  if (!calibration) return; // lost the connection meanwhile
-  const start = Date.now();
-  calibration.timer = setInterval(() => {
-    const ms = Date.now() - start;
-    const left = Math.ceil((CALIBRATE_MS - ms) / 1000);
-    $("bar").className = "on";
-    $("fill").style.width = Math.min(100, ms / CALIBRATE_MS * 100) + "%";
-    say(left > 0 ? `Do 3 slow reps now. ${left} s left.` : "Finishing…");
-    // No answer 2 s after the end: the board saw too little movement.
-    if (ms > CALIBRATE_MS + 2000)
-      endCalibration("Too little movement, so the old thresholds were kept. Try again with full reps.");
-  }, 100);
+  showReps(0);
+  showProgress();
+  if (!await send(CMD_CALIBRATE)) endCalibration($("msg").textContent);
+}
+
+function showProgress() {
+  clearTimeout(calibration.timer);
+  calibration.timer = setTimeout(() => endCalibration(
+    "No rep seen for 30 s, so calibration stopped here. Tap Calibrate to try again."), REP_TIMEOUT);
+  $("bar").className = "on";
+  $("fill").style.width = calibration.done / CALIBRATE_REPS * 100 + "%";
+  say(calibration.done === 0 ? `Do ${CALIBRATE_REPS} slow, full reps.`
+                             : `Rep ${calibration.done} of ${CALIBRATE_REPS} done.`);
+}
+
+// While calibrating the board sends 1, 2, 3, and then 0 once the new thresholds are saved.
+function onCalibrationRep(n) {
+  if (n === 0) {
+    // A 0 before the last rep is only the board clearing its count at the start.
+    if (calibration.done >= CALIBRATE_REPS) endCalibration("Calibrated. Do a few reps to check the count.");
+    return;
+  }
+  if (n <= calibration.done) return;
+  calibration.done = Math.min(n, CALIBRATE_REPS);
+  showProgress();
+  if (calibration.done === CALIBRATE_REPS) {
+    clearTimeout(calibration.timer);
+    calibration.timer = setTimeout(() => endCalibration(
+      `${CALIBRATE_REPS} reps done, but the board did not confirm new thresholds.`), CONFIRM_TIMEOUT);
+  }
 }
 
 function endCalibration(text) {
-  clearInterval(calibration?.timer);
+  clearTimeout(calibration?.timer);
   calibration = null;
   $("bar").className = "";
   $("fill").style.width = 0;
