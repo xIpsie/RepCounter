@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rep Counter – Data Recorder</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --border: #2a2f3a;
+    --text: #e6e8ee; --muted: #8b93a5; --accent: #4f8cff; --rec: #ff4d5e;
+    --x: #ff6b6b; --y: #4dd679; --z: #5aa9ff; --ok: #4dd679; --warn: #ffb347;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px;
+           border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 600; }
+  main { display: grid; grid-template-columns: 1fr 360px; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+              margin: 0 0 10px; font-weight: 600; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+           border-radius: 7px; padding: 7px 12px; font: inherit; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger:hover:not(:disabled) { border-color: var(--rec); color: var(--rec); }
+  button.small { padding: 3px 8px; font-size: 12px; }
+  input, select { background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+                  border-radius: 7px; padding: 7px 10px; font: inherit; }
+  .status { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #555; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .spacer { flex: 1; }
+  .stat { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .stat b { color: var(--text); font-weight: 600; }
+  canvas { width: 100%; height: 300px; display: block; background: #0b0d11; border-radius: 8px; }
+  .legend { display: flex; gap: 16px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 3px; margin-right: 6px;
+                         vertical-align: middle; background: currentColor; }
+  .lx { color: var(--x); } .ly { color: var(--y); } .lz { color: var(--z); }
+  .labels { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .labels button.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .recbar { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 14px;
+            border-radius: 10px; background: var(--panel2); border: 1px solid var(--border); }
+  .recbar.active { border-color: var(--rec); box-shadow: 0 0 0 1px var(--rec) inset; }
+  #recBtn { min-width: 150px; font-weight: 600; padding: 10px 16px; }
+  #recBtn.active { background: var(--rec); border-color: var(--rec); color: #fff; }
+  .recdot { width: 14px; height: 14px; border-radius: 50%; background: #444; }
+  .recbar.active .recdot { background: var(--rec); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  #timer { font-size: 26px; font-variant-numeric: tabular-nums; font-weight: 600; min-width: 90px; }
+  .hint { color: var(--muted); font-size: 12px; }
+  kbd { background: #2a2f3a; border-radius: 4px; padding: 1px 6px; font-size: 12px; border: 1px solid #3a404d; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .reclist { max-height: 360px; overflow-y: auto; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip { background: var(--panel2); border: 1px solid var(--border); border-radius: 999px;
+          padding: 2px 10px; font-size: 12px; }
+  .chip b { color: var(--accent); }
+  .msg { margin-top: 8px; font-size: 13px; min-height: 1.4em; }
+  .msg.err { color: var(--rec); } .msg.ok { color: var(--ok); } .msg.warn { color: var(--warn); }
+  ol { margin: 0; padding-left: 20px; } ol li { margin-bottom: 4px; }
+  .side { display: flex; flex-direction: column; gap: 16px; }
+  .empty { color: var(--muted); padding: 10px 0; }
+  .an-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; margin-top: 12px; }
+  .card { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .card h3 { margin: 0 0 6px; font-size: 15px; }
+  .card canvas { height: 140px; margin: 8px 0; }
+  .drop { border: 1px dashed var(--border); border-radius: 8px; padding: 10px 14px; color: var(--muted); }
+  .drop.over { border-color: var(--accent); color: var(--text); }
+  textarea { width: 100%; min-height: 130px; background: #0b0d11; color: var(--text); border: 1px solid var(--border);
+             border-radius: 8px; padding: 10px; font: 13px/1.5 ui-monospace, Consolas, monospace; resize: vertical; }
+  .good { color: var(--ok); } .bad { color: var(--rec); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Rep Counter · Data Recorder</h1>
+  <button id="connectBtn" class="primary">Connect</button>
+  <div class="status"><div id="connDot" class="dot"></div><span id="connText">Not connected</span></div>
+  <div class="spacer"></div>
+  <span class="stat">Rate: <b id="rate">–</b> Hz</span>
+  <span class="stat">Bad lines: <b id="bad">0</b></span>
+</header>
+
+<main>
+  <section>
+    <div class="panel">
+      <h2>Live signal (last 5 s)</h2>
+      <canvas id="plot"></canvas>
+      <div class="legend">
+        <span class="lx">x <b id="vx">–</b></span>
+        <span class="ly">y <b id="vy">–</b></span>
+        <span class="lz">z <b id="vz">–</b></span>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>Label</h2>
+      <div id="labels" class="labels"></div>
+      <div class="row">
+        <input id="customLabel" placeholder="custom label, e.g. squat" maxlength="32">
+        <button id="addLabelBtn">Add label</button>
+        <div class="spacer"></div>
+        <label class="hint">Auto-stop after
+          <select id="duration">
+            <option value="0">off (manual)</option>
+            <option value="5">5 s</option>
+            <option value="10" selected>10 s</option>
+            <option value="20">20 s</option>
+            <option value="30">30 s</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="recbar" class="recbar">
+        <div class="recdot"></div>
+        <div id="timer">0.0 s</div>
+        <div>
+          <div>Label: <b id="curLabel">curl</b></div>
+          <div class="hint"><span id="recSamples">0</span> samples</div>
+        </div>
+        <div class="spacer"></div>
+        <button id="recBtn">● Start <kbd>Space</kbd></button>
+      </div>
+      <div id="msg" class="msg"></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="panel">
+      <h2>Recordings</h2>
+      <div id="chips" class="chips"></div>
+      <div class="reclist">
+        <table>
+          <thead><tr><th>File</th><th>Dur.</th><th>Samples</th><th></th></tr></thead>
+          <tbody id="recTable"></tbody>
+        </table>
+        <div id="emptyList" class="empty">No recordings yet.</div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="zipBtn" class="primary">Download all (.zip)</button>
+        <button id="csvBtn">Separate CSVs</button>
+        <div class="spacer"></div>
+        <button id="clearBtn" class="danger">Clear all</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>How to use</h2>
+      <ol>
+        <li>Close the Arduino Serial Monitor/Plotter first (only one program can use COM5).</li>
+        <li>Flash the <code>x,y,z</code> sketch (115200 baud), then click <b>Connect</b> and pick the XIAO port.</li>
+        <li>Pick a label, then press <kbd>Space</kbd> to start and stop. Auto-stop ends it for you.</li>
+        <li>Record several short takes per label. Include <b>idle</b> (standing, walking, resting).</li>
+        <li><b>Download all</b>, unzip, upload the CSVs in Edge Impulse (Data acquisition → Upload). The label is read from the file name.</li>
+        <li>Scroll down to <b>Analyze</b> to turn your takes into thresholds for <code>profiles.h</code>.</li>
+      </ol>
+      <p class="hint">Works in desktop Chrome or Edge. Recordings are saved in this browser, so a refresh keeps them.</p>
+    </div>
+  </aside>
+</main>
+
+<section style="padding:0 20px 24px">
+  <div class="panel">
+    <h2>Analyze → thresholds</h2>
+    <div class="row">
+      <button id="analyzeBtn" class="primary">Analyze</button>
+      <label class="hint"><input type="checkbox" id="useRecs" checked> use recordings on this page</label>
+      <div id="drop" class="drop">Drop CSV files here, or <input type="file" id="fileIn" accept=".csv" multiple style="padding:2px"></div>
+      <span class="hint" id="importInfo">0 files imported</span>
+      <button id="clearImports" class="small">Clear imports</button>
+    </div>
+    <p class="hint" style="margin:8px 0 0">Per label: smooth (5 samples), pick the axis that moves most (5th–95th percentile), put thresholds at 30% / 70% of that range,
+      then replay the counter on every take. Count each rep in your head while recording so you can compare. <b>idle</b> takes are used to check for false reps.</p>
+    <div id="anResults" class="an-grid"></div>
+    <div id="hBox" style="display:none;margin-top:14px">
+      <div class="row" style="margin-bottom:6px"><b>profiles.h</b><div class="spacer"></div><button id="copyH">Copy</button><button id="dlH">Download</button></div>
+      <textarea id="hOut" readonly></textarea>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Core logic (no DOM; tested in Node) ===== -->
+<script id="core">
+const Core = (() => {
+  // Buffers partial serial chunks and calls onLine for each complete line.
+  function createLineParser(onLine) {
+    let buf = "";
+    return {
+      push(chunk) {
+        buf += chunk;
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).replace(/\r$/, "").trim();
+          buf = buf.slice(i + 1);
+          if (line) onLine(line);
+        }
+        if (buf.length > 1000) buf = ""; // garbage with no newline: drop it
+      },
+      reset() { buf = ""; }
+    };
+  }
+
+  // "0.92,-0.04,-0.50" -> [0.92, -0.04, -0.5]; anything else -> null
+  const NUM = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+  function parseSample(line) {
+    const parts = line.split(",");
+    if (parts.length !== 3) return null;
+    const out = [];
+    for (const p of parts) {
+      const s = p.trim();
+      if (!NUM.test(s)) return null;
+      out.push(Number(s));
+    }
+    return out;
+  }
+
+  function sanitizeLabel(s) {
+    return String(s).trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_-]/g, "").slice(0, 32);
+  }
+
+  // samples: [[tMs, x, y, z], ...]
+  function toCSV(samples) {
+    const rows = ["timestamp,accX,accY,accZ"];
+    for (const [t, x, y, z] of samples) rows.push(`${Math.round(t)},${x},${y},${z}`);
+    return rows.join("\n") + "\n";
+  }
+
+  // Edge Impulse style names: <label>.<n>.csv, n counting per label from 1
+  function fileNames(recs) {
+    const count = {};
+    return recs.map(r => {
+      count[r.label] = (count[r.label] || 0) + 1;
+      return `${r.label}.${count[r.label]}.csv`;
+    });
+  }
+
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  // Minimal ZIP writer, "store" method (no compression).
+  // files: [{ name: string, data: Uint8Array }] -> Uint8Array
+  function makeZip(files, date = new Date()) {
+    const enc = new TextEncoder();
+    const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+    const dosDate = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+    const locals = [], centrals = [];
+    let offset = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name);
+      const crc = crc32(f.data), size = f.data.length;
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0, true);
+      lh.setUint16(8, 0, true); lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+      lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      locals.push(new Uint8Array(lh.buffer), name, f.data);
+
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+      ch.setUint16(8, 0, true); ch.setUint16(10, 0, true); ch.setUint16(12, dosTime, true);
+      ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true); ch.setUint32(20, size, true);
+      ch.setUint32(24, size, true); ch.setUint16(28, name.length, true); ch.setUint16(30, 0, true);
+      ch.setUint16(32, 0, true); ch.setUint16(34, 0, true); ch.setUint16(36, 0, true);
+      ch.setUint32(38, 0, true); ch.setUint32(42, offset, true);
+      centrals.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + size;
+    }
+    const cdSize = centrals.reduce((s, a) => s + a.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true); end.setUint32(12, cdSize, true);
+    end.setUint32(16, offset, true);
+    const parts = [...locals, ...centrals, new Uint8Array(end.buffer)];
+    const out = new Uint8Array(parts.reduce((s, a) => s + a.length, 0));
+    let p = 0;
+    for (const a of parts) { out.set(a, p); p += a.length; }
+    return out;
+  }
+
+  // ---------- analysis ----------
+
+  // Centered moving average, window n (odd works best).
+  function smooth(values, n = 5) {
+    const h = Math.floor(n / 2), out = new Array(values.length);
+    for (let i = 0; i < values.length; i++) {
+      let s = 0, c = 0;
+      for (let j = Math.max(0, i - h); j <= Math.min(values.length - 1, i + h); j++) { s += values[j]; c++; }
+      out[i] = s / c;
+    }
+    return out;
+  }
+
+  function percentile(sorted, p) {
+    if (!sorted.length) return NaN;
+    const idx = (sorted.length - 1) * p, lo = Math.floor(idx), hi = Math.ceil(idx);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+  }
+
+  // Same logic as the sketch: count once when crossing countAt, re-arm after crossing resetAt.
+  // Returns indices where a rep was counted.
+  function countReps(values, prof) {
+    const low = prof.countAt < prof.resetAt; // reps peak toward the low end
+    let armed = true; const hits = [];
+    values.forEach((v, i) => {
+      if (armed && (low ? v < prof.countAt : v > prof.countAt)) { hits.push(i); armed = false; }
+      else if (!armed && (low ? v > prof.resetAt : v < prof.resetAt)) armed = true;
+    });
+    return hits;
+  }
+
+  // takes: [[ [t,x,y,z], ... ], ...] for one label -> profile
+  function buildProfile(takes, opts = {}) {
+    const win = opts.smooth || 5, lo = opts.lowFrac ?? 0.3, hi = opts.highFrac ?? 0.7;
+    const axes = [0, 1, 2].map(a => {
+      const vals = [];
+      for (const s of takes) vals.push(...smooth(s.map(r => r[a + 1]), win));
+      vals.sort((p, q) => p - q);
+      const p5 = percentile(vals, 0.05), p95 = percentile(vals, 0.95);
+      return { axis: a, p5, p95, range: p95 - p5, median: percentile(vals, 0.5) };
+    });
+    const best = axes.reduce((b, a) => (a.range > b.range ? a : b));
+    // Rest position is where the signal spends most time (median side); reps go toward the other end.
+    let direction = best.median > (best.p5 + best.p95) / 2 ? "low" : "high";
+    if (opts.flip) direction = direction === "low" ? "high" : "low";
+    const at = f => best.p5 + f * best.range;
+    const countAt = direction === "low" ? at(lo) : at(hi);
+    const resetAt = direction === "low" ? at(hi) : at(lo);
+    return { axis: best.axis, countAt, resetAt, direction, range: best.range, p5: best.p5, p95: best.p95, axes };
+  }
+
+  function cName(label) {
+    let n = String(label).replace(/[^A-Za-z0-9_]/g, "_");
+    if (!/^[A-Za-z_]/.test(n)) n = "p_" + n;
+    return n;
+  }
+  function cFloat(v) {
+    const s = String(Number(v.toFixed(2)));
+    return s.includes(".") ? s : s + ".0";
+  }
+  // profiles: [{ label, axis, countAt, resetAt }]
+  function profilesH(profiles) {
+    const lines = ["#pragma once", "struct Profile { int axis; float countAt; float resetAt; };  // axis 0=x,1=y,2=z"];
+    for (const p of profiles) lines.push(`Profile ${cName(p.label)} = {${p.axis}, ${cFloat(p.countAt)}, ${cFloat(p.resetAt)}};`);
+    return lines.join("\n") + "\n";
+  }
+
+  // Edge Impulse style CSV -> { label, samples } or null
+  function parseCSVFile(text, filename) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
+    if (lines.length < 2) return null;
+    const head = lines[0].toLowerCase().split(",").map(s => s.trim());
+    let ti = head.indexOf("timestamp");
+    let xi = head.indexOf("accx"), yi = head.indexOf("accy"), zi = head.indexOf("accz");
+    let start = 1;
+    if (xi < 0 || yi < 0 || zi < 0) {
+      if (head.length === 4 && !isNaN(Number(head[0]))) { ti = 0; xi = 1; yi = 2; zi = 3; start = 0; }
+      else return null;
+    }
+    const samples = [];
+    for (let i = start; i < lines.length; i++) {
+      const c = lines[i].split(",").map(Number);
+      const v = [ti >= 0 ? c[ti] : (i - start) * 20, c[xi], c[yi], c[zi]];
+      if (v.every(Number.isFinite)) samples.push(v);
+    }
+    if (!samples.length) return null;
+    const label = sanitizeLabel(String(filename).replace(/^.*[\\/]/, "").split(".")[0]) || "unknown";
+    return { label, samples };
+  }
+
+  return { createLineParser, parseSample, sanitizeLabel, toCSV, fileNames, crc32, makeZip,
+           smooth, percentile, countReps, buildProfile, profilesH, parseCSVFile, cName };
+})();
+if (typeof module !== "undefined") module.exports = Core;
+</script>
+
+<!-- ===== UI ===== -->
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const STORE_KEY = "repcounter.recordings.v1";
+  const LABEL_KEY = "repcounter.labels.v1";
+  const WINDOW_MS = 5000;
+
+  // ---- state ----
+  let port = null, reader = null, keepReading = false;
+  let live = [];              // [[t, x, y, z]] for the graph
+  let rateTimes = [];         // arrival times for Hz estimate
+  let badLines = 0;
+  let recording = null;       // { label, start, samples }
+  let recordings = loadJSON(STORE_KEY, []);
+  let labels = loadJSON(LABEL_KEY, ["curl", "press", "raise", "idle"]);
+  let currentLabel = labels[0];
+
+  function loadJSON(key, fallback) {
+    try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; }
+    catch { return fallback; }
+  }
+  function save() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(recordings));
+      localStorage.setItem(LABEL_KEY, JSON.stringify(labels));
+    } catch (e) {
+      say("Browser storage is full. Download your recordings now, then clear some.", "err");
+    }
+  }
+  let msgTimer;
+  function say(text, kind = "") {
+    $("msg").textContent = text; $("msg").className = "msg " + kind;
+    clearTimeout(msgTimer);
+    if (kind !== "err") msgTimer = setTimeout(() => { $("msg").textContent = ""; }, 5000);
+  }
+
+  // ---- serial ----
+  const parser = Core.createLineParser(line => {
+    const s = Core.parseSample(line);
+    if (!s) { badLines++; return; }
+    onSample(performance.now(), s);
+  });
+
+  function onSample(t, [x, y, z]) {
+    live.push([t, x, y, z]);
+    while (live.length && t - live[0][0] > WINDOW_MS) live.shift();
+    rateTimes.push(t);
+    while (rateTimes.length && t - rateTimes[0] > 1000) rateTimes.shift();
+    if (recording) {
+      if (recording.start === null) recording.start = t;
+      recording.samples.push([t - recording.start, x, y, z]);
+    }
+  }
+
+  async function connect() {
+    if (!("serial" in navigator)) {
+      say("Web Serial is not available. Use desktop Chrome or Edge, and open this file directly (not inside a preview).", "err");
+      return;
+    }
+    try {
+      port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 115200 });
+    } catch (e) {
+      port = null;
+      if (e.name === "NotFoundError") return; // user closed the picker
+      say("Could not open port: " + e.message + ". Is the Arduino Serial Monitor still open?", "err");
+      return;
+    }
+    setConnected(true);
+    badLines = 0; parser.reset();
+    readLoop();
+  }
+
+  async function readLoop() {
+    keepReading = true;
+    const decoder = new TextDecoder();
+    while (port && port.readable && keepReading) {
+      reader = port.readable.getReader();
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          parser.push(decoder.decode(value, { stream: true }));
+        }
+      } catch (e) {
+        if (keepReading) say("Serial read error: " + e.message, "err");
+        break;
+      } finally {
+        reader.releaseLock();
+        reader = null;
+      }
+    }
+    await closePort();
+  }
+
+  async function disconnect() {
+    keepReading = false;
+    if (reader) { try { await reader.cancel(); } catch {} }
+    else await closePort();
+  }
+
+  async function closePort() {
+    if (recording) stopRecording();
+    if (port) { try { await port.close(); } catch {} }
+    port = null;
+    setConnected(false);
+  }
+
+  function setConnected(on) {
+    $("connDot").classList.toggle("on", on);
+    $("connText").textContent = on ? "Connected (115200)" : "Not connected";
+    $("connectBtn").textContent = on ? "Disconnect" : "Connect";
+    $("connectBtn").classList.toggle("primary", !on);
+    if (!on) { rateTimes = []; }
+  }
+
+  if ("serial" in navigator) {
+    navigator.serial.addEventListener("disconnect", e => {
+      if (e.target === port) { say("Board unplugged.", "warn"); keepReading = false; closePort(); }
+    });
+  }
+
+  $("connectBtn").onclick = () => (port ? disconnect() : connect());
+
+  // ---- labels ----
+  function renderLabels() {
+    const box = $("labels");
+    box.innerHTML = "";
+    for (const l of labels) {
+      const b = document.createElement("button");
+      b.textContent = l;
+      if (l === currentLabel) b.classList.add("sel");
+      b.disabled = !!recording;
+      b.onclick = () => { currentLabel = l; renderLabels(); };
+      box.appendChild(b);
+    }
+    $("curLabel").textContent = currentLabel;
+  }
+  function addLabel() {
+    const l = Core.sanitizeLabel($("customLabel").value);
+    if (!l) { say("Labels can use letters, digits, _ and -.", "warn"); return; }
+    if (!labels.includes(l)) labels.push(l);
+    currentLabel = l;
+    $("customLabel").value = "";
+    save(); renderLabels();
+  }
+  $("addLabelBtn").onclick = addLabel;
+  $("customLabel").addEventListener("keydown", e => { if (e.key === "Enter") addLabel(); });
+
+  // ---- recording ----
+  function startRecording() {
+    if (!port) { say("Connect the board first.", "warn"); return; }
+    recording = { label: currentLabel, start: null, wallStart: performance.now(),
+                  limit: Number($("duration").value) * 1000, samples: [] };
+    $("recbar").classList.add("active");
+    $("recBtn").classList.add("active");
+    $("recBtn").innerHTML = "■ Stop <kbd>Space</kbd>";
+    renderLabels();
+  }
+  function stopRecording() {
+    const r = recording;
+    recording = null;
+    $("recbar").classList.remove("active");
+    $("recBtn").classList.remove("active");
+    $("recBtn").innerHTML = "● Start <kbd>Space</kbd>";
+    renderLabels();
+    if (!r) return;
+    if (r.samples.length < 10) { say("Recording too short (under 10 samples), discarded.", "warn"); return; }
+    const dur = r.samples[r.samples.length - 1][0];
+    // round values to keep storage small
+    const samples = r.samples.map(([t, x, y, z]) => [Math.round(t), x, y, z]);
+    recordings.push({ id: Date.now() + Math.random(), label: r.label, created: Date.now(),
+                      durationMs: Math.round(dur), samples });
+    save(); renderList();
+    say(`Saved ${r.label}: ${(dur / 1000).toFixed(1)} s, ${samples.length} samples.`, "ok");
+  }
+  function toggleRecording() { recording ? stopRecording() : startRecording(); }
+  $("recBtn").onclick = toggleRecording;
+
+  document.addEventListener("keydown", e => {
+    if (e.code !== "Space" || e.repeat) return;
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    e.preventDefault();
+    toggleRecording();
+  });
+  // stop Space from also "clicking" a focused button
+  document.addEventListener("keyup", e => { if (e.code === "Space" && document.activeElement.tagName === "BUTTON") e.preventDefault(); });
+
+  // ---- list ----
+  function renderList() {
+    const tbody = $("recTable");
+    tbody.innerHTML = "";
+    const names = Core.fileNames(recordings);
+    recordings.forEach((r, i) => {
+      const tr = document.createElement("tr");
+      const td = t => { const c = document.createElement("td"); c.textContent = t; tr.appendChild(c); return c; };
+      td(names[i]);
+      td((r.durationMs / 1000).toFixed(1) + " s");
+      td(r.samples.length);
+      const c = td("");
+      const del = document.createElement("button");
+      del.className = "small danger"; del.textContent = "Delete";
+      del.onclick = () => { recordings = recordings.filter(x => x.id !== r.id); save(); renderList(); };
+      c.appendChild(del);
+      tbody.appendChild(tr);
+    });
+    $("emptyList").style.display = recordings.length ? "none" : "";
+    const counts = {};
+    for (const r of recordings) counts[r.label] = (counts[r.label] || 0) + 1;
+    $("chips").innerHTML = "";
+    for (const [l, n] of Object.entries(counts)) {
+      const s = document.createElement("span");
+      s.className = "chip"; s.textContent = l + " ";
+      const b = document.createElement("b"); b.textContent = n; s.appendChild(b);
+      $("chips").appendChild(s);
+    }
+    $("zipBtn").disabled = $("csvBtn").disabled = $("clearBtn").disabled = !recordings.length;
+  }
+
+  $("clearBtn").onclick = () => {
+    if (!confirm(`Delete all ${recordings.length} recordings? Download them first if you need them.`)) return;
+    recordings = []; save(); renderList();
+  };
+
+  // ---- export ----
+  function download(blob, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  function stamp() {
+    const d = new Date(), p = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+  }
+  $("zipBtn").onclick = () => {
+    try {
+      const enc = new TextEncoder();
+      const names = Core.fileNames(recordings);
+      const files = recordings.map((r, i) => ({ name: names[i], data: enc.encode(Core.toCSV(r.samples)) }));
+      download(new Blob([Core.makeZip(files)], { type: "application/zip" }), `repcounter-data-${stamp()}.zip`);
+    } catch (e) {
+      say("Zip failed (" + e.message + "). Use Separate CSVs instead.", "err");
+    }
+  };
+  $("csvBtn").onclick = async () => {
+    const names = Core.fileNames(recordings);
+    for (let i = 0; i < recordings.length; i++) {
+      download(new Blob([Core.toCSV(recordings[i].samples)], { type: "text/csv" }), names[i]);
+      await new Promise(r => setTimeout(r, 250)); // Chrome blocks rapid multi-downloads
+    }
+    say("If Chrome asks about multiple downloads, click Allow.", "warn");
+  };
+
+  // ---- drawing ----
+  const canvas = $("plot"), ctx = canvas.getContext("2d");
+  function draw() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    let range = 2;
+    for (const s of live) for (let k = 1; k < 4; k++) range = Math.max(range, Math.ceil(Math.abs(s[k])));
+    const pad = 28;
+    const yOf = v => h / 2 - (v / range) * (h / 2 - 10);
+    const now = performance.now();
+    const xOf = t => pad + (1 - (now - t) / WINDOW_MS) * (w - pad - 6);
+
+    // grid
+    ctx.font = "11px system-ui"; ctx.fillStyle = "#6b7385"; ctx.lineWidth = 1;
+    for (let v = -range; v <= range; v++) {
+      ctx.strokeStyle = v === 0 ? "#3a404d" : "#1f2430";
+      ctx.beginPath(); ctx.moveTo(pad, yOf(v)); ctx.lineTo(w, yOf(v)); ctx.stroke();
+      ctx.fillText(v + "g", 2, yOf(v) + 4);
+    }
+
+    const colors = ["#ff6b6b", "#4dd679", "#5aa9ff"];
+    ctx.lineWidth = 1.8;
+    for (let k = 1; k < 4; k++) {
+      ctx.strokeStyle = colors[k - 1];
+      ctx.beginPath();
+      live.forEach((s, i) => { const X = xOf(s[0]), Y = yOf(s[k]); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+      ctx.stroke();
+    }
+
+    // recording start marker
+    if (recording && recording.start !== null && now - recording.start < WINDOW_MS) {
+      ctx.strokeStyle = "#ff4d5e"; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(xOf(recording.start), 0); ctx.lineTo(xOf(recording.start), h); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    const last = live[live.length - 1];
+    if (last) { $("vx").textContent = last[1].toFixed(2); $("vy").textContent = last[2].toFixed(2); $("vz").textContent = last[3].toFixed(2); }
+    // drop rate to 0 if data stopped
+    while (rateTimes.length && now - rateTimes[0] > 1000) rateTimes.shift();
+    $("rate").textContent = port ? rateTimes.length : "–";
+    $("bad").textContent = badLines;
+
+    if (recording) {
+      const elapsed = now - recording.wallStart;
+      $("timer").textContent = (elapsed / 1000).toFixed(1) + " s";
+      $("recSamples").textContent = recording.samples.length;
+      if (recording.limit && elapsed >= recording.limit) stopRecording();
+    }
+    requestAnimationFrame(draw);
+  }
+
+  // ---- analyze ----
+  let imported = []; // { name, label, samples } (memory only)
+  const flips = {};   // label -> bool
+  const AX = ["x", "y", "z"];
+
+  async function importFiles(fileList) {
+    let ok = 0, bad = 0;
+    for (const f of fileList) {
+      if (!/\.csv$/i.test(f.name)) { bad++; continue; }
+      const r = Core.parseCSVFile(await f.text(), f.name);
+      if (r) { imported.push({ name: f.name, ...r }); ok++; } else bad++;
+    }
+    $("importInfo").textContent = imported.length + " files imported" + (bad ? ` (${bad} skipped: not timestamp,accX,accY,accZ CSV)` : "");
+    if (ok) analyze();
+  }
+  $("fileIn").onchange = e => { const files = [...e.target.files]; e.target.value = ""; importFiles(files); };
+  const drop = $("drop");
+  drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); importFiles([...e.dataTransfer.files]); });
+  // don't let a file dropped outside the box open in the tab
+  window.addEventListener("dragover", e => e.preventDefault());
+  window.addEventListener("drop", e => e.preventDefault());
+  $("clearImports").onclick = () => { imported = []; $("importInfo").textContent = "0 files imported"; analyze(); };
+
+  function gatherTakes() {
+    const takes = [];
+    if ($("useRecs").checked) {
+      const names = Core.fileNames(recordings);
+      recordings.forEach((r, i) => takes.push({ name: names[i], label: r.label, samples: r.samples }));
+    }
+    for (const f of imported) takes.push(f);
+    return takes;
+  }
+
+  function analyze() {
+    const takes = gatherTakes();
+    const box = $("anResults"); box.innerHTML = "";
+    const byLabel = {};
+    for (const t of takes) (byLabel[t.label] = byLabel[t.label] || []).push(t);
+    const idleTakes = byLabel.idle || [];
+    const labelsToProfile = Object.keys(byLabel).filter(l => l !== "idle");
+    if (!labelsToProfile.length) {
+      box.innerHTML = '<div class="empty">No exercise takes yet. Record or import some (idle alone is not enough).</div>';
+      $("hBox").style.display = "none"; return;
+    }
+    const profiles = [];
+    for (const label of labelsToProfile) {
+      const group = byLabel[label];
+      const P = Core.buildProfile(group.map(t => t.samples), { flip: !!flips[label] });
+      profiles.push({ label, ...P });
+      const ax = P.axis;
+      const series = group.map(t => Core.smooth(t.samples.map(s => s[ax + 1])));
+      const hits = series.map(v => Core.countReps(v, P));
+      const idleHits = idleTakes.map(t => Core.countReps(Core.smooth(t.samples.map(s => s[ax + 1])), P).length);
+      const falseReps = idleHits.reduce((a, b) => a + b, 0);
+
+      const card = document.createElement("div"); card.className = "card";
+      const h3 = document.createElement("h3"); h3.textContent = label; card.appendChild(h3);
+      const info = document.createElement("div"); info.className = "hint";
+      info.textContent = `axis ${AX[ax]} (${ax}) · range ${P.range.toFixed(2)} g · reps go ${P.direction === "low" ? "down" : "up"} · ` +
+        `count ${P.direction === "low" ? "<" : ">"} ${P.countAt.toFixed(2)}, re-arm ${P.direction === "low" ? ">" : "<"} ${P.resetAt.toFixed(2)}`;
+      card.appendChild(info);
+      const other = P.axes.filter(a => a.axis !== ax).map(a => `${AX[a.axis]} ${a.range.toFixed(2)}`).join(", ");
+      const info2 = document.createElement("div"); info2.className = "hint"; info2.textContent = "other axes range: " + other;
+      card.appendChild(info2);
+      const cv = document.createElement("canvas"); card.appendChild(cv);
+
+      const tbl = document.createElement("table");
+      tbl.innerHTML = "<thead><tr><th>Take</th><th>Samples</th><th>Reps counted</th></tr></thead>";
+      const tb = document.createElement("tbody");
+      group.forEach((t, i) => {
+        const tr = document.createElement("tr");
+        [t.name, t.samples.length, hits[i].length].forEach(v => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+        tb.appendChild(tr);
+      });
+      tbl.appendChild(tb); card.appendChild(tbl);
+
+      const fr = document.createElement("div"); fr.style.marginTop = "8px";
+      if (idleTakes.length) {
+        fr.className = falseReps ? "bad" : "good";
+        fr.textContent = `False reps on ${idleTakes.length} idle take(s): ${falseReps}` + (falseReps ? ` (${idleHits.join(", ")})` : " ✓");
+      } else { fr.className = "hint"; fr.textContent = "Record some idle takes to check for false reps."; }
+      card.appendChild(fr);
+
+      const flip = document.createElement("button"); flip.className = "small"; flip.style.marginTop = "8px";
+      flip.textContent = "Flip direction"; flip.title = "Use if reps are counted at the wrong end of the movement";
+      flip.onclick = () => { flips[label] = !flips[label]; analyze(); };
+      card.appendChild(flip);
+      box.appendChild(card);
+      drawProfile(cv, series, hits, P);
+    }
+    $("hOut").value = Core.profilesH(profiles);
+    $("hBox").style.display = "";
+  }
+
+  function drawProfile(cv, series, hits, P) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = w * dpr; cv.height = h * dpr;
+    const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const all = series.flat();
+    let mn = Math.min(...all, P.countAt, P.resetAt), mx = Math.max(...all, P.countAt, P.resetAt);
+    const padv = (mx - mn) * 0.08 || 0.1; mn -= padv; mx += padv;
+    const n = all.length, X = i => (i / Math.max(1, n - 1)) * w, Y = v => h - ((v - mn) / (mx - mn)) * h;
+    const line = (v, col, txt) => {
+      c.strokeStyle = col; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(0, Y(v)); c.lineTo(w, Y(v)); c.stroke();
+      c.setLineDash([]); c.fillStyle = col; c.font = "11px system-ui"; c.fillText(`${txt} ${v.toFixed(2)}`, 4, Y(v) - 3);
+    };
+    line(P.countAt, "#ffb347", "count"); line(P.resetAt, "#8b93a5", "re-arm");
+    c.strokeStyle = ["#ff6b6b", "#4dd679", "#5aa9ff"][P.axis]; c.lineWidth = 1.5;
+    let off = 0;
+    series.forEach((v, k) => {
+      c.beginPath(); v.forEach((y, i) => (i ? c.lineTo(X(off + i), Y(y)) : c.moveTo(X(off + i), Y(y)))); c.stroke();
+      c.fillStyle = "#fff";
+      for (const i of hits[k]) { c.beginPath(); c.arc(X(off + i), Y(v[i]), 3, 0, 7); c.fill(); }
+      off += v.length;
+      if (k < series.length - 1) { c.strokeStyle = "#3a404d"; c.beginPath(); c.moveTo(X(off), 0); c.lineTo(X(off), h); c.stroke();
+        c.strokeStyle = ["#ff6b6b", "#4dd679", "#5aa9ff"][P.axis]; }
+    });
+  }
+
+  $("analyzeBtn").onclick = analyze;
+  $("copyH").onclick = async () => {
+    try { await navigator.clipboard.writeText($("hOut").value); say("profiles.h copied.", "ok"); }
+    catch { $("hOut").select(); document.execCommand("copy"); }
+  };
+  $("dlH").onclick = () => download(new Blob([$("hOut").value], { type: "text/plain" }), "profiles.h");
+
+  renderLabels(); renderList(); requestAnimationFrame(draw);
+  if (!("serial" in navigator)) say("Web Serial is not available here. Open this file in desktop Chrome or Edge.", "err");
+})();
+</script>
+</body>
+</html>

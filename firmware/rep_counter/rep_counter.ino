@@ -1,6 +1,7 @@
 #include "LSM6DS3.h"
 #include "Wire.h"
 #include <ArduinoBLE.h>
+#include "profiles.h"
 
 LSM6DS3 myIMU(I2C_MODE, 0x6A);
 BLEService repService("19B10000-E8F2-537E-4F6C-D104768A1214");
@@ -21,18 +22,20 @@ void setup() {
   repChar.writeValue(0);
   BLE.advertise();
 }
-
 void loop() {
   BLE.poll();
   float x = myIMU.readFloatAccelX();
   float y = myIMU.readFloatAccelY();
   float z = myIMU.readFloatAccelZ();
 
-  if (!atTop && y < -0.5) {
+  float acc[3] = {x, y, z};
+  float v = acc[curl.axis]; 
+
+  if (!atTop && v < curl.countAt) {
     atTop = true;
     reps++;
     repChar.writeValue(reps);
-  } else if (y > 0.3 && atTop) {
+  } else if (atTop && v > curl.resetAt) {
     atTop = false;
   }
 
