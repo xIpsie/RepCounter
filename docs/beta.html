@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rep counter beta</title>
+<style>
+  :root { --bg: #111214; --ink: #f4f4f2; --dim: #a3a5aa; --line: #3a3c41; --hot: #ff5a1f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 480px; min-height: 100dvh; margin: 0 auto; padding: 16px 20px 24px;
+         display: flex; flex-direction: column; gap: 16px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  #status { color: var(--dim); }
+  #status.on { color: var(--ink); }
+  #status.on::before { content: "● "; color: var(--hot); }
+  #counter { flex: 1; display: grid; place-content: center; text-align: center; }
+  #count { font-size: clamp(140px, 48vw, 230px); line-height: 1; font-weight: 700;
+           font-variant-numeric: tabular-nums; }
+  #count.hit { animation: hit .25s; }
+  @keyframes hit { 40% { color: var(--hot); transform: scale(1.06); } }
+  @media (prefers-reduced-motion: reduce) { #count.hit { animation: none; } }
+  #label { color: var(--dim); font-size: 18px; }
+  #msg { min-height: 3em; margin: 0; text-align: center; }
+  #bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; visibility: hidden; }
+  #bar.on { visibility: visible; }
+  #fill { height: 100%; width: 0; background: var(--hot); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button { min-height: 56px; border-radius: 12px; border: 1px solid var(--line); background: transparent;
+           color: var(--ink); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+  button.main { background: var(--hot); border-color: var(--hot); color: #111214; }
+  button[hidden] { display: none; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Rep counter beta</h1>
+    <span id="status">Not connected</span>
+  </header>
+
+  <div id="counter">
+    <div id="count">–</div>
+    <div id="label">reps</div>
+  </div>
+
+  <p id="msg" role="status">Tap Connect and pick RepCounter.</p>
+  <div id="bar"><div id="fill"></div></div>
+
+  <button id="connect" class="main">Connect</button>
+  <button id="all" hidden>Show all devices</button>
+  <div class="row">
+    <button id="reset" disabled>Reset</button>
+    <button id="calibrate" disabled>Calibrate</button>
+  </div>
+</main>
+
+<script>
+// ---- Must match the sketch on the board ----
+const SERVICE = "19b10000-e8f2-537e-4f6c-d104768a1214";
+const REPS    = "19b10001-e8f2-537e-4f6c-d104768a1214"; // board -> phone: rep count (int, 4 bytes)
+const COMMAND = "19b10002-e8f2-537e-4f6c-d104768a1214"; // phone -> board: one byte, see below
+const CMD_RESET = 1;
+const CMD_CALIBRATE = 2;
+const CALIBRATE_REPS = 3;     // must match the number in the sketch
+const REP_TIMEOUT = 30000;    // give up if no rep comes for this long (ms)
+const CONFIRM_TIMEOUT = 3000; // after the last rep, how long to wait for the board's 0 (ms)
+
+const $ = id => document.getElementById(id);
+let device = null;      // the board we picked
+let command = null;     // the command characteristic, or null if the sketch lacks it
+let reps = null;        // last count we showed
+let calibration = null; // { done, timer } while calibrating, otherwise null
+let wakeLock = null;
+
+function say(text) { $("msg").textContent = text; }
+
+function updateButtons() {
+  const connected = !!device?.gatt.connected;
+  $("status").textContent = connected ? "Connected" : "Not connected";
+  $("status").className = connected ? "on" : "";
+  $("connect").textContent = connected ? "Disconnect" : device ? "Reconnect" : "Connect";
+  $("connect").className = connected ? "" : "main";
+  $("reset").disabled = $("calibrate").disabled = !connected || !command || !!calibration;
+}
+
+function showReps(n) {
+  if (reps !== null && n > reps) {
+    $("count").classList.remove("hit");
+    void $("count").offsetWidth; // restarts the animation
+    $("count").classList.add("hit");
+  }
+  reps = n;
+  $("count").textContent = n;
+}
+
+// The board sends an int as 4 bytes, lowest byte first (little-endian).
+function onReps(event) {
+  const n = event.target.value.getInt32(0, true);
+  showReps(n);
+  if (calibration) onCalibrationRep(n);
+}
+
+// showAll = true lists every Bluetooth device nearby, in case the board isn't recognised.
+async function connect(showAll) {
+  $("connect").disabled = $("all").disabled = true;
+  try {
+    if (!device) {
+      device = await navigator.bluetooth.requestDevice(showAll
+        ? { acceptAllDevices: true, optionalServices: [SERVICE] }
+        : { filters: [{ services: [SERVICE] }, { namePrefix: "RepCounter" }], optionalServices: [SERVICE] });
+      device.addEventListener("gattserverdisconnected", onDisconnect);
+    }
+    say("Connecting…");
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE);
+
+    const repChar = await service.getCharacteristic(REPS);
+    repChar.addEventListener("characteristicvaluechanged", onReps);
+    await repChar.startNotifications();
+    await repChar.readValue(); // also fires onReps, so we start at the board's count
+
+    // Older sketches don't have this one. The count still works without it.
+    command = await service.getCharacteristic(COMMAND).catch(() => null);
+    $("all").hidden = true;
+    say(command ? "Ready. Start lifting."
+                : "Counting works. Reset and Calibrate need the new command code on the board.");
+    keepScreenOn();
+  } catch (err) {
+    if (!device) {
+      // The list was closed, or never opened because this device's Bluetooth is off.
+      const bluetoothOn = await navigator.bluetooth.getAvailability().catch(() => true);
+      if (!bluetoothOn) say("Bluetooth is off or missing on this device. Turn it on and try again.");
+      else if (err.name === "NotFoundError")
+        say("No board picked. If the list was empty, disconnect nRF Connect on your phone, then try again.");
+      else say("Could not open the device list: " + err.message);
+      $("all").hidden = !bluetoothOn;
+    } else {
+      const wrong = err.name === "NotFoundError"; // connected, but no rep service on it
+      device.gatt.disconnect();
+      if (wrong) device = null; // so the next tap opens the list again
+      say(wrong ? "That device has no rep counter on it. Pick another one."
+                : "Could not connect: " + err.message);
+    }
+  }
+  $("connect").disabled = $("all").disabled = false;
+  updateButtons();
+}
+
+function onDisconnect() {
+  if (calibration) endCalibration("");
+  command = null;
+  say("Disconnected. Tap Reconnect to continue.");
+  updateButtons();
+}
+
+async function send(cmd) {
+  try {
+    await command.writeValueWithResponse(new Uint8Array([cmd]));
+    return true;
+  } catch (err) {
+    say("The board did not accept that: " + err.message);
+    return false;
+  }
+}
+
+async function calibrate() {
+  calibration = { done: 0 }; // locks the buttons
+  updateButtons();
+  showReps(0);
+  showProgress();
+  if (!await send(CMD_CALIBRATE)) endCalibration($("msg").textContent);
+}
+
+function showProgress() {
+  clearTimeout(calibration.timer);
+  calibration.timer = setTimeout(() => endCalibration(
+    "No rep seen for 30 s, so calibration stopped here. Tap Calibrate to try again."), REP_TIMEOUT);
+  $("bar").className = "on";
+  $("fill").style.width = calibration.done / CALIBRATE_REPS * 100 + "%";
+  say(calibration.done === 0 ? `Do ${CALIBRATE_REPS} slow, full reps.`
+                             : `Rep ${calibration.done} of ${CALIBRATE_REPS} done.`);
+}
+
+// While calibrating the board sends 1, 2, 3, and then 0 once the new thresholds are saved.
+function onCalibrationRep(n) {
+  if (n === 0) {
+    // A 0 before the last rep is only the board clearing its count at the start.
+    if (calibration.done >= CALIBRATE_REPS) endCalibration("Calibrated. Do a few reps to check the count.");
+    return;
+  }
+  if (n <= calibration.done) return;
+  calibration.done = Math.min(n, CALIBRATE_REPS);
+  showProgress();
+  if (calibration.done === CALIBRATE_REPS) {
+    clearTimeout(calibration.timer);
+    calibration.timer = setTimeout(() => endCalibration(
+      `${CALIBRATE_REPS} reps done, but the board did not confirm new thresholds.`), CONFIRM_TIMEOUT);
+  }
+}
+
+function endCalibration(text) {
+  clearTimeout(calibration?.timer);
+  calibration = null;
+  $("bar").className = "";
+  $("fill").style.width = 0;
+  say(text);
+  updateButtons();
+}
+
+// Stops the phone from dimming in the middle of a set.
+async function keepScreenOn() {
+  try { wakeLock = await navigator.wakeLock?.request("screen"); } catch { /* nice to have */ }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && device?.gatt.connected) keepScreenOn();
+});
+
+$("connect").onclick = () => device?.gatt.connected ? device.gatt.disconnect() : connect(false);
+$("all").onclick = () => connect(true);
+$("reset").onclick = async () => { if (await send(CMD_RESET)) say("Reset. Start your next set."); };
+$("calibrate").onclick = calibrate;
+
+if (!navigator.bluetooth) {
+  $("connect").disabled = true;
+  say(window.isSecureContext ? "This browser has no Web Bluetooth. Use Chrome on Android or a computer."
+                             : "Bluetooth only works on an https:// address. Open the GitHub Pages link.");
+}
+</script>
+</body>
+</html>

@@ -3,233 +3,647 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rep counter beta</title>
+<meta name="theme-color" content="#17181a">
+<title>RepCounter</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&family=Barlow+Condensed:wght@600;700&display=swap">
 <style>
-  :root { --bg: #111214; --ink: #f4f4f2; --dim: #a3a5aa; --line: #3a3c41; --hot: #ff5a1f; }
+  :root { color-scheme: dark; --bg: #17181a; --raised: #232528; --key: #2e3035; --line: #3a3c41; --edge: #55585e;
+          --ink: #f3f2ee; --soft: #c3c5c9; --plate: #c8202f; --on-plate: #ffffff; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink);
-         font: 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 480px; min-height: 100dvh; margin: 0 auto; padding: 16px 20px 24px;
-         display: flex; flex-direction: column; gap: 16px; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  h1 { font-size: 18px; margin: 0; font-weight: 600; }
-  #status { color: var(--dim); }
-  #status.on { color: var(--ink); }
-  #status.on::before { content: "● "; color: var(--hot); }
-  #counter { flex: 1; display: grid; place-content: center; text-align: center; }
-  #count { font-size: clamp(140px, 48vw, 230px); line-height: 1; font-weight: 700;
-           font-variant-numeric: tabular-nums; }
-  #count.hit { animation: hit .25s; }
-  @keyframes hit { 40% { color: var(--hot); transform: scale(1.06); } }
-  @media (prefers-reduced-motion: reduce) { #count.hit { animation: none; } }
-  #label { color: var(--dim); font-size: 18px; }
-  #msg { min-height: 3em; margin: 0; text-align: center; }
-  #bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; visibility: hidden; }
-  #bar.on { visibility: visible; }
-  #fill { height: 100%; width: 0; background: var(--hot); }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  button { min-height: 56px; border-radius: 12px; border: 1px solid var(--line); background: transparent;
-           color: var(--ink); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
-  button.main { background: var(--hot); border-color: var(--hot); color: #111214; }
-  button[hidden] { display: none; }
-  button:disabled { opacity: .4; cursor: not-allowed; }
-  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 500 17px/1.4 Barlow, system-ui, sans-serif; }
+  main { max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 16px 20px 0; display: flex; flex-direction: column; }
+  section { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+  h1, h2, h3, .num { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 700; margin: 0; line-height: 1.05; }
+  h1 { font-size: 32px; }
+  p { margin: 0; }
+  .soft { color: var(--soft); }
+  .small { font-size: 15px; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+  .head span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; min-height: 56px; border-radius: 14px; border: 2px solid var(--edge); background: transparent;
+           font-size: 18px; font-weight: 600; touch-action: manipulation; }
+  button.main { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  button.little { min-height: 44px; padding: 0 16px; font-size: 16px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  a { color: var(--soft); }
+
+  #lost { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; margin-bottom: 8px;
+          border-radius: 12px; background: var(--ink); color: var(--bg); }
+  #lost button { border-color: var(--bg); }
+
+  #connect-screen { justify-content: center; gap: 24px; padding-bottom: 32px; }
+  #connect-screen svg { width: 100%; }
+  #connect-screen h1 { font-size: 52px; }
+
+  #chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; min-height: 44px; }
+  #chips button { flex: none; border-radius: 22px; }
+  #chips [aria-pressed=true] { background: var(--plate); border-color: var(--plate); color: var(--on-plate); }
+
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .disc { position: relative; width: 100%; max-width: 320px; aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column;
+          align-items: center; justify-content: center; gap: 4px; background: var(--plate); color: var(--on-plate); }
+  .disc svg, .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+  .disc .num { font-size: 190px; line-height: .85; font-variant-numeric: tabular-nums; }
+  .disc .num.long { font-size: 140px; }
+  .disc b { font-size: 20px; font-weight: 600; }
+  .disc.calibrating { background: var(--raised); color: var(--ink); }
+  .disc.hit { animation: hit .22s; }
+  #groove { stroke: currentColor; stroke-width: .7; opacity: .45; }
+  .calibrating #groove, .disc:not(.calibrating) .arc { display: none; }
+  .arc { stroke: #4a4d53; stroke-width: 7; stroke-dasharray: 88 201.03; }
+  .arc.done { stroke: var(--plate); }
+  #msg { min-height: 48px; text-align: center; }
+  #actions { min-height: 140px; padding-bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+  .hook { display: flex; align-items: center; gap: 20px; }
+  .ring { flex: none; position: relative; width: 148px; height: 148px; border-radius: 50%; display: flex; flex-direction: column; align-items: center;
+          justify-content: center; gap: 4px; background: var(--plate); color: var(--on-plate); }
+  .ring .num { font-size: 80px; line-height: .85; }
+  .ring b { font-weight: 600; font-size: 16px; }
+  .hook .num { overflow-wrap: anywhere; }
+  .hook p.num { font-weight: 600; font-size: 28px; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .step { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
+  .step button { flex: none; width: 44px; min-height: 48px; padding: 0; border: 0; border-radius: 10px; background: var(--key); font-size: 24px; line-height: 1; }
+  .step b { font-size: 20px; font-weight: 600; }
+  input { background: var(--raised); border: 2px solid var(--edge); border-radius: 10px; }
+  .step input { flex: 1; min-width: 0; width: 100%; height: 48px; padding: 0; text-align: center; font-size: 20px; font-weight: 600; }
+  #bars { display: flex; align-items: flex-end; gap: 5px; height: 150px; }
+  #bars div { flex: 1; min-width: 0; max-width: 44px; text-align: center; font-size: 13px; line-height: 20px; }
+  #bars i { display: block; border-radius: 4px 4px 0 0; margin-bottom: 4px; background: var(--plate); transform-origin: bottom; animation: grow .6s cubic-bezier(.2, .7, .2, 1); }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .stats div { border-top: 2px solid var(--edge); padding-top: 8px; font-size: 15px; color: var(--soft); }
+  .stats .num { display: block; font-size: 32px; color: var(--ink); }
+  #next-bar { position: sticky; bottom: 50px; margin: 0 -20px; padding: 10px 20px 20px; background: var(--bg); }
+  #next-bar button { width: 100%; }
+
+  .day { display: flex; flex-direction: column; gap: 12px; }
+  .day h2 { font: 600 17px/1.4 Barlow, system-ui, sans-serif; color: var(--soft); }
+  h3 { display: flex; align-items: center; gap: 10px; font-size: 24px; }
+  .tag { flex: none; width: 8px; height: 22px; border-radius: 3px; background: var(--plate); }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 0; border-bottom: 1px solid var(--line); font-weight: 500; }
+  thead th { font-size: 15px; color: var(--soft); }
+  td input { width: 80px; height: 44px; padding: 0 10px; }
+  td button { width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--key); font-size: 17px; text-align: left;
+              display: flex; justify-content: space-between; align-items: center; }
+  td button::after { content: "›"; color: var(--soft); font-size: 22px; line-height: 1; }
+  .move { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .move div { flex: 1; min-width: 0; }
+  .move .tag { width: 14px; height: 52px; border-radius: 4px; }
+
+  nav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8px -20px 0; background: var(--bg); border-top: 1px solid var(--line); }
+  nav button { min-height: 60px; border: 0; border-top: 4px solid transparent; border-radius: 0; font-size: 16px; color: var(--soft); }
+  nav [aria-current=page] { border-color: var(--ink); color: var(--ink); }
+
+  @keyframes hit { 40% { transform: scale(1.04); } }
+  @keyframes grow { from { transform: scaleY(0); } }
+  @media (prefers-reduced-motion: reduce) { .disc.hit, #bars i { animation: none; } }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <h1>Rep counter beta</h1>
-    <span id="status">Not connected</span>
-  </header>
+  <div id="lost" hidden><span id="lost-text" role="status">The band is not connected.</span><button id="reconnect" class="little">Reconnect</button></div>
 
-  <div id="counter">
-    <div id="count">–</div>
-    <div id="label">reps</div>
-  </div>
+  <section id="connect-screen">
+    <svg viewBox="0 0 320 200" aria-hidden="true">
+      <path fill="#a9abb0" d="M0 95h320v10H0z"/>
+      <rect x="60" y="10" width="34" height="180" rx="8" fill="#c8202f"/>
+      <rect x="98" y="26" width="28" height="148" rx="8" fill="#1f5fd0"/>
+      <rect x="130" y="46" width="22" height="108" rx="7" fill="#f2b705"/>
+      <rect x="156" y="84" width="16" height="32" rx="4" fill="#f3f2ee"/>
+    </svg>
+    <h1>RepCounter</h1>
+    <p class="soft" id="connect-msg" role="status">Wear the band on top of your wrist, turn it on and connect.</p>
+    <button class="main" id="connect">Connect</button>
+    <button id="connect-all" hidden>Show all devices</button>
+    <button id="look" class="little">Look at my history</button>
+  </section>
 
-  <p id="msg" role="status">Tap Connect and pick RepCounter.</p>
-  <div id="bar"><div id="fill"></div></div>
+  <section id="train-screen" hidden>
+    <div class="head"><h1 id="train-title"></h1><span class="soft" id="set-label"></span></div>
+    <div id="chips"></div>
+    <div class="stage">
+      <div class="disc" id="disc">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle id="groove" cx="50" cy="50" r="42"/>
+          <circle class="arc" cx="50" cy="50" r="46" transform="rotate(-85 50 50)"/>
+          <circle class="arc" cx="50" cy="50" r="46" transform="rotate(35 50 50)"/>
+          <circle class="arc" cx="50" cy="50" r="46" transform="rotate(155 50 50)"/>
+        </svg>
+        <span class="num" id="count">0</span><b id="unit">reps</b>
+      </div>
+    </div>
+    <p id="msg" role="status"></p>
+    <div id="actions">
+      <button id="done" class="main">Done</button>
+      <button id="reset">Reset</button>
+      <button id="calibrate">Calibrate</button>
+    </div>
+  </section>
 
-  <button id="connect" class="main">Connect</button>
-  <button id="all" hidden>Show all devices</button>
-  <div class="row">
-    <button id="reset" disabled>Reset</button>
-    <button id="calibrate" disabled>Calibrate</button>
-  </div>
+  <section id="set-screen" hidden>
+    <div class="head"><h1 id="set-title"></h1><span class="soft" id="rest"></span><button id="back" class="little">Back</button></div>
+    <div class="hook">
+      <div class="ring"><span class="num" id="set-reps"></span><b id="set-unit"></b></div>
+      <p class="num" id="hook"></p>
+    </div>
+    <div class="fields">
+      <div><span class="soft small">Reps</span>
+        <div class="step"><button id="reps-down" aria-label="One rep fewer">−</button><b id="reps-value"></b><button id="reps-up" aria-label="One rep more">+</button></div></div>
+      <div><label class="soft small" for="kg">Weight, kg</label>
+        <div class="step"><button id="kg-down" aria-label="Less weight">−</button><input id="kg" inputmode="decimal" maxlength="6" placeholder="–" autocomplete="off"><button id="kg-up" aria-label="More weight">+</button></div></div>
+    </div>
+    <div id="tempo">
+      <p style="font-weight: 600; margin-bottom: 10px">Seconds between reps</p>
+      <div id="bars" role="img"></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <p class="soft small">The quality score comes when the band can measure range, tempo and shakiness.</p>
+    <button id="delete" class="little">Delete this set</button>
+    <div id="next-bar"><button class="main" id="next">Next set</button></div>
+  </section>
+
+  <section id="log-screen" hidden>
+    <div class="head"><h1>History</h1></div>
+    <div id="days" style="display: flex; flex-direction: column; gap: 28px; padding-bottom: 24px"></div>
+  </section>
+
+  <section id="moves-screen" hidden>
+    <div class="head"><h1>Exercises</h1></div>
+    <div id="moves"></div>
+    <p class="soft small">The band forgets its calibration when it loses power. Your sets are saved in this browser only.</p>
+    <p class="small" style="padding-bottom: 24px"><a href="beta.html">Open the old test page</a></p>
+  </section>
+
+  <nav id="nav" aria-label="Main" hidden>
+    <button data-go="train">Workout</button><button data-go="log">History</button><button data-go="moves">Exercises</button>
+  </nav>
 </main>
 
 <script>
-// ---- Must match the sketch on the board ----
+// ---------------------------------------------------------------- Settings
+// These must match the sketch on the board.
 const SERVICE = "19b10000-e8f2-537e-4f6c-d104768a1214";
 const REPS    = "19b10001-e8f2-537e-4f6c-d104768a1214"; // board -> phone: rep count (int, 4 bytes)
-const COMMAND = "19b10002-e8f2-537e-4f6c-d104768a1214"; // phone -> board: one byte, see below
-const CMD_RESET = 1;
-const CMD_CALIBRATE = 2;
-const CALIBRATE_REPS = 3;     // must match the number in the sketch
-const REP_TIMEOUT = 30000;    // give up if no rep comes for this long (ms)
-const CONFIRM_TIMEOUT = 3000; // after the last rep, how long to wait for the board's 0 (ms)
+const COMMAND = "19b10002-e8f2-537e-4f6c-d104768a1214"; // phone -> board: one byte
+const CMD = { reset: 1, calibrate: 2, stopCalibrating: 3 };
 
+// Change ready to true when the board knows that exercise's command.
+const EXERCISES = [
+  { id: "curl",  name: "Curl",           color: "#c8202f", text: "#ffffff", command: 10, ready: true },
+  { id: "press", name: "Shoulder press", color: "#1f5fd0", text: "#ffffff", command: 11, ready: false },
+  { id: "raise", name: "Lateral raise",  color: "#f2b705", text: "#17181a", command: 12, ready: false },
+];
+
+const CALIBRATE_REPS = 3;      // must match the sketch
+const STILL_LIMIT = 10000;     // ms without a rep before the set ends by itself
+const CALIBRATE_LIMIT = 30000; // ms without a rep before calibration gives up
+const CONFIRM_LIMIT = 3000;    // ms to wait for the board's 0 after the last calibration rep
+
+// ---------------------------------------------------------------- State
 const $ = id => document.getElementById(id);
-let device = null;      // the board we picked
-let command = null;     // the command characteristic, or null if the sketch lacks it
-let reps = null;        // last count we showed
-let calibration = null; // { done, timer } while calibrating, otherwise null
-let wakeLock = null;
+let screen = "connect";  // connect, train, set, log, moves
+let mode = "idle";       // idle, set, calibrate
+let current = EXERCISES[0];
+let count = 0;           // reps in the set you are doing
+let repTimes = [];       // when each rep in this set arrived (ms)
+let lastMove = 0;         // last rep, or when the band came back, for ending the set
+let restFrom = null;     // when the last set ended
+let calibration = null;  // { done, since } while calibrating
+let message = "First time? Tap Calibrate so it learns how you move.";
+let openId = null;       // which set the set screen shows
+let fresh = false;       // true when that set just ended
+let early = [];          // reps that came while another screen was open
 
-function say(text) { $("msg").textContent = text; }
+let device = null, command = null, connected = false, connecting = false;
+let boardCount = 0;      // the last number the board sent
+let waitingForZero = false; // we sent a reset and expect a 0 back
+let stoppedCalibration = false;
 
-function updateButtons() {
-  const connected = !!device?.gatt.connected;
-  $("status").textContent = connected ? "Connected" : "Not connected";
-  $("status").className = connected ? "on" : "";
-  $("connect").textContent = connected ? "Disconnect" : device ? "Reconnect" : "Connect";
-  $("connect").className = connected ? "" : "main";
-  $("reset").disabled = $("calibrate").disabled = !connected || !command || !!calibration;
+// ---------------------------------------------------------------- Saved sets
+// A set: { id, at, exercise, reps, kg, times } where times are the seconds between reps.
+const STORE = "repcounter.v1";
+let saved = { sets: [], calibratedAt: {} };
+try { saved = { ...saved, ...JSON.parse(localStorage.getItem(STORE)) }; } catch { /* first visit, or storage is off */ }
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(saved)); }
+  catch { message = "This browser would not save your sets."; }
 }
 
-function showReps(n) {
-  if (reps !== null && n > reps) {
-    $("count").classList.remove("hit");
-    void $("count").offsetWidth; // restarts the animation
-    $("count").classList.add("hit");
-  }
-  reps = n;
-  $("count").textContent = n;
-}
+const exerciseOf = set => EXERCISES.find(e => e.id === set.exercise) ?? EXERCISES[0];
+const dayOf = time => new Date(time).toDateString();
+const setsToday = exercise => saved.sets.filter(s => s.exercise === exercise.id && dayOf(s.at) === dayOf(Date.now()));
+const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const repWord = n => n === 1 ? "rep" : "reps";
 
-// The board sends an int as 4 bytes, lowest byte first (little-endian).
-function onReps(event) {
-  const n = event.target.value.getInt32(0, true);
-  showReps(n);
-  if (calibration) onCalibrationRep(n);
-}
-
-// showAll = true lists every Bluetooth device nearby, in case the board isn't recognised.
+// ---------------------------------------------------------------- Bluetooth
 async function connect(showAll) {
-  $("connect").disabled = $("all").disabled = true;
+  if (connecting) return;
+  connecting = true;
+  $("connect").disabled = $("connect-all").disabled = $("reconnect").disabled = true;
+  let problem = "";
   try {
     if (!device) {
-      device = await navigator.bluetooth.requestDevice(showAll
+      const picked = await navigator.bluetooth.requestDevice(showAll
         ? { acceptAllDevices: true, optionalServices: [SERVICE] }
         : { filters: [{ services: [SERVICE] }, { namePrefix: "RepCounter" }], optionalServices: [SERVICE] });
-      device.addEventListener("gattserverdisconnected", onDisconnect);
+      picked.addEventListener("gattserverdisconnected", onDisconnect);
+      device = picked;
     }
-    say("Connecting…");
-    const server = await device.gatt.connect();
-    const service = await server.getPrimaryService(SERVICE);
-
+    $("connect-msg").textContent = $("lost-text").textContent = "Connecting…";
+    const service = await (await device.gatt.connect()).getPrimaryService(SERVICE);
     const repChar = await service.getCharacteristic(REPS);
-    repChar.addEventListener("characteristicvaluechanged", onReps);
+    command = await service.getCharacteristic(COMMAND);
+    const now = (await repChar.readValue()).getInt32(0, true);
+    if (mode === "set") onCount(now); // the board may have counted on while we were away
+    else boardCount = now;
+    repChar.addEventListener("characteristicvaluechanged", onNotify);
     await repChar.startNotifications();
-    await repChar.readValue(); // also fires onReps, so we start at the board's count
-
-    // Older sketches don't have this one. The count still works without it.
-    command = await service.getCharacteristic(COMMAND).catch(() => null);
-    $("all").hidden = true;
-    say(command ? "Ready. Start lifting."
-                : "Counting works. Reset and Calibrate need the new command code on the board.");
+    connected = true;
+    lastMove = Date.now();
+    if (screen === "connect") screen = "train";
     keepScreenOn();
   } catch (err) {
+    const missing = err.name === "NotFoundError";
     if (!device) {
-      // The list was closed, or never opened because this device's Bluetooth is off.
-      const bluetoothOn = await navigator.bluetooth.getAvailability().catch(() => true);
-      if (!bluetoothOn) say("Bluetooth is off or missing on this device. Turn it on and try again.");
-      else if (err.name === "NotFoundError")
-        say("No board picked. If the list was empty, disconnect nRF Connect on your phone, then try again.");
-      else say("Could not open the device list: " + err.message);
-      $("all").hidden = !bluetoothOn;
+      const on = await navigator.bluetooth.getAvailability().catch(() => true);
+      problem = !on ? "Bluetooth is off on this device. Turn it on and try again."
+        : missing ? "No band picked. If the list was empty, check that the band has power and no other app is connected to it."
+        : "Could not open the device list: " + err.message;
+      $("connect-all").hidden = !on;
     } else {
-      const wrong = err.name === "NotFoundError"; // connected, but no rep service on it
+      problem = missing ? "That device is not a RepCounter band, or its code is too old. Pick another one." : "Could not connect. Try again.";
       device.gatt.disconnect();
-      if (wrong) device = null; // so the next tap opens the list again
-      say(wrong ? "That device has no rep counter on it. Pick another one."
-                : "Could not connect: " + err.message);
+      if (missing) device = null; // so the list opens again
     }
+    $("connect-msg").textContent = problem;
   }
-  $("connect").disabled = $("all").disabled = false;
-  updateButtons();
+  connecting = false;
+  $("connect").disabled = $("connect-all").disabled = $("reconnect").disabled = false;
+  $("lost-text").textContent = "The band is not connected.";
+  render();
 }
 
 function onDisconnect() {
-  if (calibration) endCalibration("");
+  connected = false;
   command = null;
-  say("Disconnected. Tap Reconnect to continue.");
-  updateButtons();
+  waitingForZero = false;
+  if (mode === "calibrate") { mode = "idle"; calibration = null; message = "Calibration stopped, because the band disconnected."; }
+  render();
 }
 
-async function send(cmd) {
-  try {
-    await command.writeValueWithResponse(new Uint8Array([cmd]));
-    return true;
-  } catch (err) {
-    say("The board did not accept that: " + err.message);
-    return false;
-  }
+async function send(value) {
+  try { await command.writeValueWithResponse(new Uint8Array([value])); return true; }
+  catch { return false; }
 }
 
-async function calibrate() {
-  calibration = { done: 0 }; // locks the buttons
-  updateButtons();
-  showReps(0);
-  showProgress();
-  if (!await send(CMD_CALIBRATE)) endCalibration($("msg").textContent);
+async function resetBoard() {
+  waitingForZero = true;
+  if (!await send(CMD.reset)) waitingForZero = false;
 }
 
-function showProgress() {
-  clearTimeout(calibration.timer);
-  calibration.timer = setTimeout(() => endCalibration(
-    "No rep seen for 30 s, so calibration stopped here. Tap Calibrate to try again."), REP_TIMEOUT);
-  $("bar").className = "on";
-  $("fill").style.width = calibration.done / CALIBRATE_REPS * 100 + "%";
-  say(calibration.done === 0 ? `Do ${CALIBRATE_REPS} slow, full reps.`
-                             : `Rep ${calibration.done} of ${CALIBRATE_REPS} done.`);
-}
+// The number arrives as 4 bytes, lowest byte first (little-endian).
+function onNotify(event) { onCount(event.target.value.getInt32(0, true)); render(); }
 
-// While calibrating the board sends 1, 2, 3, and then 0 once the new thresholds are saved.
-function onCalibrationRep(n) {
+function onCount(n) {
+  const before = boardCount;
+  boardCount = n;
+  if (mode === "calibrate") return onCalibrationCount(n);
+
   if (n === 0) {
-    // A 0 before the last rep is only the board clearing its count at the start.
-    if (calibration.done >= CALIBRATE_REPS) endCalibration("Calibrated. Do a few reps to check the count.");
+    // A 0 we did not ask for, right after rep 3: the board was still calibrating.
+    if (!waitingForZero && stoppedCalibration && before === CALIBRATE_REPS) {
+      stoppedCalibration = false;
+      message = "The band finished calibrating anyway. It does not know the stop command yet.";
+    }
+    waitingForZero = false;
     return;
   }
-  if (n <= calibration.done) return;
-  calibration.done = Math.min(n, CALIBRATE_REPS);
-  showProgress();
-  if (calibration.done === CALIBRATE_REPS) {
-    clearTimeout(calibration.timer);
-    calibration.timer = setTimeout(() => endCalibration(
-      `${CALIBRATE_REPS} reps done, but the board did not confirm new thresholds.`), CONFIRM_TIMEOUT);
+  if (n > CALIBRATE_REPS) stoppedCalibration = false;
+  // Count the difference. If the number went down the board started over, so all of n is new.
+  const added = n > before ? n - before : n < before ? n : 0;
+  for (let i = 0; i < added; i++) onRep();
+}
+
+async function keepScreenOn() {
+  try { await navigator.wakeLock?.request("screen"); } catch { /* nice to have */ }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && connected) keepScreenOn();
+});
+
+// ---------------------------------------------------------------- A set
+function onRep() {
+  const now = Date.now();
+  lastMove = now;
+  if (mode === "set") { repTimes.push(now); count++; return flash(); }
+  // On another screen one rep can be you moving the weight, so wait for a second one.
+  if (screen !== "train") {
+    early = [...early.filter(t => now - t < STILL_LIMIT), now];
+    if (early.length < 2) return;
+    repTimes = early;
+  } else repTimes = [now];
+  early = [];
+  mode = "set";
+  screen = "train";
+  count = repTimes.length;
+  restFrom = null;
+  message = "";
+  scrollTo(0, 0);
+  flash();
+}
+
+function flash() {
+  $("disc").classList.remove("hit");
+  void $("disc").offsetWidth; // restarts the animation
+  $("disc").classList.add("hit");
+}
+
+function endSet(byItself) {
+  const last = repTimes[repTimes.length - 1];
+  mode = "idle";
+  if (byItself && count < 2) {
+    message = "Skipped a single rep. Tap Done if you want to save just one.";
+  } else {
+    const today = setsToday(current);
+    const set = {
+      id: String(Date.now()), at: Date.now(), exercise: current.id, reps: count,
+      kg: today.length ? today[today.length - 1].kg : "", // same weight as your last set today
+      times: repTimes.slice(1).map((t, i) => Math.round((t - repTimes[i]) / 100) / 10),
+    };
+    saved.sets.push(set);
+    message = "";
+    save();
+    openSet(set.id, true);
+    restFrom = byItself ? last : Date.now();
+  }
+  count = 0;
+  repTimes = [];
+  resetBoard();
+  render();
+}
+
+// ---------------------------------------------------------------- Calibration
+async function calibrate() {
+  mode = "calibrate";
+  calibration = { done: 0, since: Date.now() };
+  stoppedCalibration = false;
+  restFrom = null;
+  message = `Do ${CALIBRATE_REPS} slow, full reps.`;
+  render();
+  if (!await send(CMD.calibrate) && mode === "calibrate") {
+    mode = "idle"; calibration = null; message = "The band did not answer. Try again."; render();
   }
 }
 
-function endCalibration(text) {
-  clearTimeout(calibration?.timer);
+// The board sends 1, 2, 3, and then 0 once the new thresholds are saved.
+function onCalibrationCount(n) {
+  if (n === 0) {
+    if (calibration.done < CALIBRATE_REPS) return; // only the board clearing its count
+    saved.calibratedAt[current.id] = Date.now();
+    save();
+    mode = "idle"; calibration = null; message = "Calibrated. Start your set.";
+  } else if (n > calibration.done) {
+    calibration = { done: Math.min(n, CALIBRATE_REPS), since: Date.now() };
+    message = calibration.done < CALIBRATE_REPS ? "Keep going." : "Saving…";
+    flash();
+  }
+}
+
+async function stopCalibrating(why) {
+  mode = "idle";
   calibration = null;
-  $("bar").className = "";
-  $("fill").style.width = 0;
-  say(text);
-  updateButtons();
+  stoppedCalibration = true;
+  message = why;
+  render();
+  await send(CMD.stopCalibrating); // boards that don't know it ignore it
+  await resetBoard();
 }
 
-// Stops the phone from dimming in the middle of a set.
-async function keepScreenOn() {
-  try { wakeLock = await navigator.wakeLock?.request("screen"); } catch { /* nice to have */ }
+// ---------------------------------------------------------------- Clock
+function tick() {
+  const now = Date.now();
+  if (mode === "set" && connected && now - lastMove >= STILL_LIMIT) return endSet(true);
+  if (mode === "calibrate") {
+    const waited = now - calibration.since;
+    if (calibration.done < CALIBRATE_REPS && waited > CALIBRATE_LIMIT) return stopCalibrating("No rep seen for 30 seconds, so calibration stopped.");
+    if (calibration.done >= CALIBRATE_REPS && waited > CONFIRM_LIMIT) return stopCalibrating("The band did not confirm. Try again.");
+  }
+  renderClock();
 }
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && device?.gatt.connected) keepScreenOn();
-});
+setInterval(tick, 250);
 
-$("connect").onclick = () => device?.gatt.connected ? device.gatt.disconnect() : connect(false);
-$("all").onclick = () => connect(true);
-$("reset").onclick = async () => { if (await send(CMD_RESET)) say("Reset. Start your next set."); };
-$("calibrate").onclick = calibrate;
+function renderClock() {
+  const rest = restFrom ? clock(Date.now() - restFrom) : "";
+  $("rest").textContent = fresh && rest ? "Rest " + rest : "";
+  $("set-label").textContent = mode === "calibrate" ? "" : "Set " + (setsToday(current).length + 1) + (rest ? ", rest " + rest : "");
+  let text = message;
+  if (mode === "set" && connected) {
+    const left = Math.ceil((STILL_LIMIT - (Date.now() - lastMove)) / 1000);
+    if (left <= 5) text = "Set ends in " + Math.max(left, 1);
+  }
+  if ($("msg").textContent !== text) $("msg").textContent = text;
+}
+
+// ---------------------------------------------------------------- Drawing
+function make(tag, props = {}, ...children) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children);
+  return el;
+}
+
+function render() {
+  for (const name of ["connect", "train", "set", "log", "moves"]) $(name + "-screen").hidden = screen !== name;
+  $("lost").hidden = connected || screen === "connect";
+  $("nav").hidden = screen === "connect" || mode !== "idle";
+  const tab = screen === "set" ? (fresh ? "train" : "log") : screen;
+  for (const b of $("nav").children) b.setAttribute("aria-current", b.dataset.go === tab ? "page" : "false");
+  const color = screen === "set" && openSetNow() ? exerciseOf(openSetNow()) : current;
+  document.documentElement.style.setProperty("--plate", color.color);
+  document.documentElement.style.setProperty("--on-plate", color.text);
+  if (screen === "train") renderTrain();
+  if (screen === "set") renderSet();
+  renderClock();
+}
+
+function renderTrain() {
+  const cal = mode === "calibrate", n = cal ? calibration.done : count;
+  $("train-title").textContent = cal ? "Calibrating " + current.name.toLowerCase() : current.name;
+  const choices = EXERCISES.filter(e => e.ready);
+  $("chips").hidden = mode !== "idle" || choices.length < 2;
+  $("chips").replaceChildren(...choices.map(e => {
+    const b = make("button", { className: "little", textContent: e.name, onclick: () => chooseExercise(e) });
+    b.setAttribute("aria-pressed", e === current);
+    b.disabled = !connected;
+    return b;
+  }));
+  $("disc").classList.toggle("calibrating", cal);
+  document.querySelectorAll(".arc").forEach((arc, i) => arc.classList.toggle("done", i < n));
+  $("count").textContent = n;
+  $("count").classList.toggle("long", n > 99);
+  $("unit").textContent = cal ? `of ${CALIBRATE_REPS} reps` : repWord(n);
+  $("done").hidden = $("reset").hidden = mode !== "set";
+  $("reset").disabled = $("calibrate").disabled = !connected;
+  $("calibrate").hidden = mode === "set";
+  $("calibrate").textContent = cal ? "Stop calibrating" : "Calibrate";
+}
+
+async function chooseExercise(e) {
+  const before = current;
+  current = e;
+  message = "";
+  render();
+  if (!await send(e.command)) { current = before; message = "The band did not answer. Try again."; }
+  await resetBoard();
+  render();
+}
+
+const openSetNow = () => saved.sets.find(s => s.id === openId);
+function openSet(id, justEnded) { openId = id; fresh = justEnded; screen = "set"; resetDelete(); scrollTo(0, 0); }
+
+function slowdown(times) { // percent, first three gaps against the last three
+  return times.length < 6 ? null : Math.round((mean(times.slice(-3)) / mean(times.slice(0, 3)) - 1) * 100);
+}
+
+function renderSet() {
+  const set = openSetNow(), slower = slowdown(set.times), pace = set.times.length ? mean(set.times).toFixed(1) : null;
+  $("set-title").textContent = exerciseOf(set).name;
+  $("rest").hidden = $("next-bar").hidden = !fresh;
+  $("back").hidden = fresh;
+  $("set-reps").textContent = $("reps-value").textContent = set.reps;
+  $("set-unit").textContent = repWord(set.reps);
+  $("hook").textContent = slower === null ? "Set saved." : slower > 10 ? `Last reps ${slower}% slower. You worked for it.`
+    : slower < -10 ? `You sped up by ${-slower}% at the end.` : "Even pace from start to end.";
+  if (document.activeElement !== $("kg")) $("kg").value = set.kg;
+
+  $("tempo").hidden = !set.times.length;
+  const longest = Math.max(...set.times, 0.1);
+  if ($("bars").dataset.id !== set.id) { // only draw once per set, so the bars don't grow again
+    $("bars").dataset.id = set.id;
+    $("bars").setAttribute("aria-label", "Seconds between reps: " + set.times.join(", "));
+    $("bars").replaceChildren(...set.times.map(t => {
+      const bar = make("i");
+      bar.style.height = Math.max(3, t / longest * 124) + "px";
+      return make("div", {}, bar, set.times.length > 14 ? "" : t.toFixed(1));
+    }));
+  }
+  const stat = (value, name) => make("div", {}, make("span", { className: "num", textContent: value }), name);
+  $("stats").replaceChildren(
+    stat(pace ? pace + " s" : "–", "per rep"),
+    stat(set.times.length ? clock(set.times.reduce((a, b) => a + b, 0) * 1000) : "–", "first to last rep"),
+    stat(slower === null ? "–" : Math.abs(slower) + "%", slower === null ? "slowdown, from 7 reps" : slower < 0 ? "faster at the end" : "slower at the end"));
+}
+
+function weightInput(set, el) {
+  el.oninput = () => {
+    if (/^\d*[.,]?\d*$/.test(el.value)) { set.kg = el.value; save(); }
+    else el.value = set.kg;
+  };
+}
+
+function renderLog() {
+  const days = new Map();
+  for (const set of [...saved.sets].reverse()) {
+    const day = dayOf(set.at);
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).unshift(set);
+  }
+  $("days").replaceChildren(...[...days].map(([day, sets]) => {
+    const title = day === dayOf(Date.now()) ? "Today"
+      : new Date(sets[0].at).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const box = make("div", { className: "day" }, make("h2", { textContent: title }));
+    for (const e of EXERCISES) {
+      const rows = sets.filter(s => s.exercise === e.id);
+      if (!rows.length) continue;
+      const tag = make("span", { className: "tag" });
+      tag.style.background = e.color;
+      const body = make("tbody", {}, ...rows.map((s, i) => {
+        const kg = make("input", { value: s.kg, placeholder: "–", inputMode: "decimal", maxLength: 6, ariaLabel: `Weight in kg, ${e.name} set ${i + 1}` });
+        weightInput(s, kg);
+        const more = make("button", { textContent: s.times.length ? mean(s.times).toFixed(1) + " s" : "–", ariaLabel: `${e.name} set ${i + 1}, show details`,
+          onclick: () => { openSet(s.id, false); render(); } });
+        return make("tr", {}, make("td", { textContent: i + 1 }), make("td", { textContent: s.reps }), make("td", {}, kg), make("td", {}, more));
+      }));
+      const widths = ["15%", "19%", "36%", "30%"];
+      const head = make("tr", {}, ...["Set", "Reps", "Weight, kg", "Per rep"].map((t, i) => {
+        const th = make("th", { textContent: t, scope: "col" });
+        th.style.width = widths[i];
+        return th;
+      }));
+      box.append(make("div", {}, make("h3", {}, tag, e.name), make("table", {}, make("thead", {}, head), body)));
+    }
+    return box;
+  }));
+  if (!saved.sets.length) $("days").append(make("p", { textContent: "No sets yet. Finish one and it lands here." }));
+}
+
+function renderMoves() {
+  $("moves").replaceChildren(...EXERCISES.map(e => {
+    const tag = make("span", { className: "tag" }), at = saved.calibratedAt[e.id];
+    tag.style.background = e.color;
+    const status = !e.ready ? "Coming later. The band can't count it yet."
+      : at ? "Last calibrated " + new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Default settings";
+    return make("div", { className: "move" }, tag, make("div", {}, make("b", { textContent: e.name }), make("br"), make("span", { className: "soft small", textContent: status })));
+  }));
+}
+
+// ---------------------------------------------------------------- Buttons
+function go(name) {
+  screen = name;
+  scrollTo(0, 0);
+  if (name === "log") renderLog();
+  if (name === "moves") renderMoves();
+  render();
+}
+for (const b of $("nav").children) b.onclick = () => go(b.dataset.go);
+$("connect").onclick = () => connect(false);
+$("connect-all").onclick = () => connect(true);
+$("reconnect").onclick = () => connect(false);
+$("look").onclick = () => go("log");
+$("done").onclick = () => endSet(false);
+$("reset").onclick = () => { mode = "idle"; count = 0; repTimes = []; message = "Back to zero."; resetBoard(); render(); };
+$("calibrate").onclick = () => mode === "calibrate" ? stopCalibrating("Stopped.") : calibrate();
+$("back").onclick = () => go("log");
+$("next").onclick = () => { message = "Ready when you are."; go("train"); };
+
+function changeReps(by) { const set = openSetNow(); set.reps = Math.max(1, set.reps + by); save(); render(); }
+$("reps-down").onclick = () => changeReps(-1);
+$("reps-up").onclick = () => changeReps(1);
+function changeKg(by) {
+  const set = openSetNow();
+  set.kg = String(Math.max(0, (parseFloat(set.kg.replace(",", ".")) || 0) + by));
+  $("kg").value = set.kg;
+  save();
+}
+$("kg-down").onclick = () => changeKg(-0.5);
+$("kg-up").onclick = () => changeKg(0.5);
+$("kg").oninput = () => {
+  const set = openSetNow();
+  if (/^\d*[.,]?\d*$/.test($("kg").value)) { set.kg = $("kg").value; save(); } else $("kg").value = set.kg;
+};
+
+function resetDelete() { $("delete").textContent = "Delete this set"; }
+$("delete").onclick = () => {
+  if ($("delete").textContent === "Delete this set") { $("delete").textContent = "Tap again to delete"; return; }
+  saved.sets = saved.sets.filter(s => s.id !== openId);
+  save();
+  message = "Set deleted.";
+  go(fresh ? "train" : "log");
+};
 
 if (!navigator.bluetooth) {
   $("connect").disabled = true;
-  say(window.isSecureContext ? "This browser has no Web Bluetooth. Use Chrome on Android or a computer."
-                             : "Bluetooth only works on an https:// address. Open the GitHub Pages link.");
+  $("connect-msg").textContent = isSecureContext ? "This browser has no Web Bluetooth. Use Chrome on an Android phone."
+                                                 : "Bluetooth only works on an https:// address.";
 }
+render();
 </script>
 </body>
 </html>
