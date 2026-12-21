@@ -29,7 +29,7 @@
   button.main { background: var(--ink); border-color: var(--ink); color: var(--bg); }
   button.little { min-height: 44px; padding: 0 16px; font-size: 16px; }
   button:disabled { opacity: .45; cursor: default; }
-  button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   a { color: var(--soft); }
 
   #lost { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; margin-bottom: 8px;
@@ -40,15 +40,28 @@
   #connect-screen svg { width: 100%; }
   #connect-screen h1 { font-size: 52px; }
 
-  #chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; min-height: 44px; }
-  #chips button { flex: none; border-radius: 22px; }
-  #chips [aria-pressed=true] { background: var(--plate); border-color: var(--plate); color: var(--on-plate); }
+  .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 4px 20px; }
+  .chips button { flex: none; border-radius: 22px; }
+  .chips [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 
+  .rows { display: flex; flex-direction: column; }
+  .row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line);
+         border-radius: 0; text-align: left; font-size: 17px; font-weight: 500; }
+  .row > div { flex: 1; min-width: 0; }
+  .row b { font-size: 19px; font-weight: 600; }
+  button.row::after { content: "›"; color: var(--soft); font-size: 24px; }
+  .row .tag { width: 12px; height: 44px; border-radius: 4px; }
+  .row.waiting .tag { opacity: .5; }
+  input[type=search] { width: 100%; min-height: 52px; padding: 0 14px; border-color: #7d8087; border-radius: 12px; }
+  h2 { font-size: 24px; }
   .stage { flex: 1; display: flex; align-items: center; justify-content: center; }
-  .disc { position: relative; width: 100%; max-width: 320px; aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column;
+  .disc { position: relative; width: 100%; max-width: min(320px, 44vh); aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column;
           align-items: center; justify-content: center; gap: 4px; background: var(--plate); color: var(--on-plate); }
   .disc svg, .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
   .disc .num { font-size: 190px; line-height: .85; font-variant-numeric: tabular-nums; }
+  .disc.off { background: transparent; color: #a9abb0; border: 3px dashed var(--edge); }
+  .off #trial-groove { display: none; }
+  #trial-groove { stroke: currentColor; stroke-width: .7; opacity: .45; }
   .disc .num.long { font-size: 140px; }
   .disc b { font-size: 20px; font-weight: 600; }
   .disc.calibrating { background: var(--raised); color: var(--ink); }
@@ -57,8 +70,8 @@
   .calibrating #groove, .disc:not(.calibrating) .arc { display: none; }
   .arc { stroke: #4a4d53; stroke-width: 7; stroke-dasharray: 88 201.03; }
   .arc.done { stroke: var(--plate); }
-  #msg { min-height: 48px; text-align: center; }
-  #actions { min-height: 140px; padding-bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
+  #msg, #trial-msg { min-height: 48px; text-align: center; }
+  #actions { min-height: 72px; padding-bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
 
   .hook { display: flex; align-items: center; gap: 20px; }
   .ring { flex: none; position: relative; width: 148px; height: 148px; border-radius: 50%; display: flex; flex-direction: column; align-items: center;
@@ -82,23 +95,38 @@
   #next-bar { position: sticky; bottom: 50px; margin: 0 -20px; padding: 10px 20px 20px; background: var(--bg); }
   #next-bar button { width: 100%; }
 
-  .day { display: flex; flex-direction: column; gap: 12px; }
-  .day h2 { font: 600 17px/1.4 Barlow, system-ui, sans-serif; color: var(--soft); }
-  h3 { display: flex; align-items: center; gap: 10px; font-size: 24px; }
-  .tag { flex: none; width: 8px; height: 22px; border-radius: 3px; background: var(--plate); }
-  table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 6px 0; border-bottom: 1px solid var(--line); font-weight: 500; }
-  thead th { font-size: 15px; color: var(--soft); }
-  td input { width: 80px; height: 44px; padding: 0 10px; }
-  td button { width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--key); font-size: 17px; text-align: left;
-              display: flex; justify-content: space-between; align-items: center; }
-  td button::after { content: "›"; color: var(--soft); font-size: 22px; line-height: 1; }
-  .move { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-  .move div { flex: 1; min-width: 0; }
-  .move .tag { width: 14px; height: 52px; border-radius: 4px; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .cal > span { text-align: center; font-size: 13px; color: var(--soft); }
+  .cal button { min-height: 52px; padding: 4px 0; border-color: transparent; border-radius: 10px; font-size: 16px; display: flex; flex-direction: column;
+                align-items: center; justify-content: center; gap: 5px; }
+  .cal button:disabled { opacity: .55; }
+  .cal button.has { background: var(--key); }
+  .cal button[aria-pressed=true] { border-color: var(--ink); }
+  .dots { display: flex; gap: 3px; height: 8px; }
+  .dots i { width: 8px; height: 8px; border-radius: 2px; }
+  h3 { font-size: 24px; }
+  .tag { flex: none; background: var(--plate); }
 
-  nav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8px -20px 0; background: var(--bg); border-top: 1px solid var(--line); }
-  nav button { min-height: 60px; border: 0; border-top: 4px solid transparent; border-radius: 0; font-size: 16px; color: var(--soft); }
+  .power { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 72px; padding: 0 16px; font-size: 20px; }
+  .power i { flex: none; position: relative; width: 64px; height: 36px; border-radius: 18px; background: var(--edge); }
+  .power i::after { content: ""; position: absolute; left: 4px; top: 4px; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); }
+  .power[aria-checked=true] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .power[aria-checked=true] i { background: var(--bg); }
+  .power[aria-checked=true] i::after { left: 32px; }
+  .badge { border: 2px solid var(--ink); border-radius: 12px; padding: 2px 10px; font-size: 15px; font-weight: 600; }
+  .pending { padding: 14px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+  .pending div { display: flex; gap: 8px; }
+  .pending select { flex: 1; min-width: 0; min-height: 44px; font: inherit; color: inherit; background: var(--raised); border: 2px solid #7d8087; border-radius: 12px; padding: 0 10px; }
+
+  .chart svg { width: 100%; display: block; overflow: visible; }
+  .chart p { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 600; margin-bottom: 8px; }
+  .chart p span { font-weight: 500; }
+  .weeks { display: flex; align-items: flex-end; gap: 8px; height: 140px; }
+  .weeks div { flex: 1; min-width: 0; text-align: center; font-size: 13px; line-height: 20px; }
+  .weeks i { display: block; border-radius: 4px 4px 0 0; background: var(--soft); }
+
+  nav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 8px -20px 0; background: var(--bg); border-top: 1px solid var(--line); }
+  nav button { min-height: 60px; border: 0; border-top: 4px solid transparent; border-radius: 0; padding: 0; font-size: 15px; color: var(--soft); }
   nav [aria-current=page] { border-color: var(--ink); color: var(--ink); }
 
   @keyframes hit { 40% { transform: scale(1.04); } }
@@ -122,12 +150,29 @@
     <p class="soft" id="connect-msg" role="status">Wear the band on top of your wrist, turn it on and connect.</p>
     <button class="main" id="connect">Connect</button>
     <button id="connect-all" hidden>Show all devices</button>
-    <button id="look" class="little">Look at my history</button>
+    <button id="look" class="little">Look around without the band</button>
+  </section>
+
+  <section id="intro-screen" hidden style="justify-content: center; gap: 24px; padding-bottom: 32px">
+    <h1 style="font-size: 44px">Show it how you curl</h1>
+    <p class="soft">Do 3 slow, full reps. The band learns your range, so it counts your reps the way you do them.</p>
+    <button class="main" id="intro-calibrate">Calibrate</button>
+    <button id="intro-skip">Skip for now</button>
+  </section>
+
+  <section id="library-screen" hidden>
+    <div class="head"><h1>What are you training?</h1></div>
+    <input id="find" type="search" aria-label="Search exercises" placeholder="Search exercises" autocomplete="off">
+    <div class="chips" id="filters"></div>
+    <div class="rows" id="ready-list"></div>
+    <div id="waiting" style="padding-bottom: 24px"><h2>Coming later</h2><p class="soft small" style="margin-top: 4px">The band can't count these yet.</p><div class="rows" id="waiting-list"></div></div>
+    <p id="none-found" hidden>No exercise matches that.</p>
   </section>
 
   <section id="train-screen" hidden>
-    <div class="head"><h1 id="train-title"></h1><span class="soft" id="set-label"></span></div>
-    <div id="chips"></div>
+    <div class="head"><h1 id="train-title"></h1><button id="to-library" class="little">Exercises</button></div>
+    <p class="soft" id="set-label" style="margin-top: -12px; font-variant-numeric: tabular-nums"></p>
+    <div id="averages"><p class="soft small" style="margin-bottom: 8px">Your average set</p><div class="stats" id="average-stats"></div></div>
     <div class="stage">
       <div class="disc" id="disc">
         <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -166,23 +211,48 @@
     <div class="stats" id="stats"></div>
     <p class="soft small">The quality score comes when the band can measure range, tempo and shakiness.</p>
     <button id="delete" class="little">Delete this set</button>
+    <button id="another">Pick another exercise</button>
     <div id="next-bar"><button class="main" id="next">Next set</button></div>
   </section>
 
-  <section id="log-screen" hidden>
-    <div class="head"><h1>History</h1></div>
-    <div id="days" style="display: flex; flex-direction: column; gap: 28px; padding-bottom: 24px"></div>
+  <section id="calendar-screen" hidden>
+    <div class="head"><h1 id="month-name"></h1><span style="display: flex; gap: 8px"><button id="month-before" class="little" aria-label="Month before">‹</button><button id="month-after" class="little" aria-label="Month after">›</button></span></div>
+    <div class="cal" id="days"></div>
+    <div class="head" style="min-height: 0; margin-top: 8px"><h2 id="day-name"></h2><span class="soft small" id="day-muscles"></span></div>
+    <div id="day" style="display: flex; flex-direction: column; gap: 24px; padding-bottom: 24px"></div>
   </section>
 
-  <section id="moves-screen" hidden>
-    <div class="head"><h1>Exercises</h1></div>
-    <div id="moves"></div>
-    <p class="soft small">The band forgets its calibration when it loses power. Your sets are saved in this browser only.</p>
+  <section id="trial-screen" hidden>
+    <div class="head"><h1>Just move</h1><span class="badge">In trial</span></div>
+    <button id="power" class="power" role="switch" aria-checked="false"><span id="power-text"></span><i aria-hidden="true"></i></button>
+    <p class="num" id="trial-title" style="font-size: 32px; text-align: center"></p>
+    <div class="stage" style="flex: none">
+      <div class="disc" id="trial-disc"><svg viewBox="0 0 100 100" aria-hidden="true"><circle id="trial-groove" cx="50" cy="50" r="42"/></svg><span class="num" id="trial-count"></span><b id="trial-unit"></b></div>
+    </div>
+    <p id="trial-msg" role="status"></p>
+    <button id="trial-done" class="main">Done</button>
+    <div id="pending" style="padding-bottom: 24px"><h2>Which exercise was it?</h2><p class="soft small" style="margin-top: 4px">A set goes into your calendar once you confirm it.</p><div id="pending-list"></div></div>
+    <p class="soft small" style="padding-bottom: 24px">For now it counts moves that look like a curl. It can't tell exercises apart yet, so you pick the name.</p>
+  </section>
+
+  <section id="progress-screen" hidden>
+    <div class="head"><h1>Progress</h1></div>
+    <div class="chips" id="progress-chips"></div>
+    <div id="progress" style="display: flex; flex-direction: column; gap: 28px; padding-bottom: 24px"></div>
+  </section>
+
+  <section id="band-screen" hidden>
+    <div class="head"><h1>Band</h1></div>
+    <p><b id="band-state" style="font-size: 19px; font-weight: 600"></b><br><span class="soft small" id="band-more"></span></p>
+    <div><h2>Calibration</h2><div class="rows" id="moves"></div></div>
+    <p class="soft small">The band forgets its calibration when it loses power.</p>
+    <div><h2>Record your own</h2><p class="soft" style="margin-top: 4px">Coming later. The band has to send its raw movement first.</p></div>
+    <p class="soft small">Your sets are saved in this browser only. Clearing its site data deletes them.</p>
     <p class="small" style="padding-bottom: 24px"><a href="beta.html">Open the old test page</a></p>
   </section>
 
   <nav id="nav" aria-label="Main" hidden>
-    <button data-go="train">Workout</button><button data-go="log">History</button><button data-go="moves">Exercises</button>
+    <button data-go="library">Train</button><button data-go="calendar">Calendar</button><button data-go="trial">Trial</button><button data-go="progress">Progress</button><button data-go="band">Band</button>
   </nav>
 </main>
 
@@ -194,11 +264,27 @@ const REPS    = "19b10001-e8f2-537e-4f6c-d104768a1214"; // board -> phone: rep c
 const COMMAND = "19b10002-e8f2-537e-4f6c-d104768a1214"; // phone -> board: one byte
 const CMD = { reset: 1, calibrate: 2, stopCalibrating: 3 };
 
+// One plate colour per muscle group.
+const MUSCLES = {
+  Arms:      { color: "#c8202f", text: "#ffffff" },
+  Shoulders: { color: "#1f5fd0", text: "#ffffff" },
+  Back:      { color: "#f2b705", text: "#17181a" },
+  Chest:     { color: "#14753f", text: "#ffffff" },
+  Legs:      { color: "#f3f2ee", text: "#17181a" },
+};
+
 // Change ready to true when the board knows that exercise's command.
 const EXERCISES = [
-  { id: "curl",  name: "Curl",           color: "#c8202f", text: "#ffffff", command: 10, ready: true },
-  { id: "press", name: "Shoulder press", color: "#1f5fd0", text: "#ffffff", command: 11, ready: false },
-  { id: "raise", name: "Lateral raise",  color: "#f2b705", text: "#17181a", command: 12, ready: false },
+  { id: "curl",     name: "Curl",              muscle: "Arms",      command: 10, ready: true },
+  { id: "press",    name: "Shoulder press",    muscle: "Shoulders", command: 11, ready: false },
+  { id: "raise",    name: "Lateral raise",     muscle: "Shoulders", command: 12, ready: false },
+  { id: "hammer",   name: "Hammer curl",       muscle: "Arms",      command: 13, ready: false },
+  { id: "triceps",  name: "Triceps extension", muscle: "Arms",      command: 14, ready: false },
+  { id: "front",    name: "Front raise",       muscle: "Shoulders", command: 15, ready: false },
+  { id: "row",      name: "Row",               muscle: "Back",      command: 16, ready: false },
+  { id: "pulldown", name: "Lat pulldown",      muscle: "Back",      command: 17, ready: false },
+  { id: "bench",    name: "Bench press",       muscle: "Chest",     command: 18, ready: false },
+  { id: "deadlift", name: "Deadlift",          muscle: "Legs",      command: 19, ready: false },
 ];
 
 const CALIBRATE_REPS = 3;      // must match the sketch
@@ -208,7 +294,7 @@ const CONFIRM_LIMIT = 3000;    // ms to wait for the board's 0 after the last ca
 
 // ---------------------------------------------------------------- State
 const $ = id => document.getElementById(id);
-let screen = "connect";  // connect, train, set, log, moves
+let screen = "connect";  // connect, intro, library, train, set, calendar, trial, progress, band
 let mode = "idle";       // idle, set, calibrate
 let current = EXERCISES[0];
 let count = 0;           // reps in the set you are doing
@@ -219,7 +305,13 @@ let calibration = null;  // { done, since } while calibrating
 let message = "First time? Tap Calibrate so it learns how you move.";
 let openId = null;       // which set the set screen shows
 let fresh = false;       // true when that set just ended
-let early = [];          // reps that came while another screen was open
+let early = [];          // reps that came while the summary was open
+let trialOn = false;     // Trial only counts while this is true
+let trialMessage = "";
+let filter = "All";      // muscle group in the exercise list
+let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1); // the month the calendar shows
+let day = new Date().toDateString(); // the day picked in the calendar
+let progressOf = null;   // which exercise Progress shows
 
 let device = null, command = null, connected = false, connecting = false;
 let boardCount = 0;      // the last number the board sent
@@ -227,9 +319,10 @@ let waitingForZero = false; // we sent a reset and expect a 0 back
 let stoppedCalibration = false;
 
 // ---------------------------------------------------------------- Saved sets
+// pending holds Trial sets that still need an exercise.
 // A set: { id, at, exercise, reps, kg, times } where times are the seconds between reps.
 const STORE = "repcounter.v1";
-let saved = { sets: [], calibratedAt: {} };
+let saved = { sets: [], calibratedAt: {}, pending: [], introDone: false };
 try { saved = { ...saved, ...JSON.parse(localStorage.getItem(STORE)) }; } catch { /* first visit, or storage is off */ }
 function save() {
   try { localStorage.setItem(STORE, JSON.stringify(saved)); }
@@ -239,6 +332,10 @@ function save() {
 const exerciseOf = set => EXERCISES.find(e => e.id === set.exercise) ?? EXERCISES[0];
 const dayOf = time => new Date(time).toDateString();
 const setsToday = exercise => saved.sets.filter(s => s.exercise === exercise.id && dayOf(s.at) === dayOf(Date.now()));
+const plateOf = exercise => MUSCLES[exercise.muscle];
+const kgOf = set => parseFloat(String(set.kg).replace(",", ".")) || 0;
+const sum = list => list.reduce((a, b) => a + b, 0);
+const round = n => Math.round(n * 10) / 10;
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const repWord = n => n === 1 ? "rep" : "reps";
@@ -268,8 +365,9 @@ async function connect(showAll) {
     await repChar.startNotifications();
     connected = true;
     lastMove = Date.now();
-    if (screen === "connect") screen = "train";
+    if (screen === "connect") screen = saved.introDone || saved.sets.length ? "library" : "intro";
     keepScreenOn();
+    navigator.storage?.persist?.(); // asks the browser not to clear the saved sets
   } catch (err) {
     const missing = err.name === "NotFoundError";
     if (!device) {
@@ -344,39 +442,49 @@ function onRep() {
   const now = Date.now();
   lastMove = now;
   if (mode === "set") { repTimes.push(now); count++; return flash(); }
-  // On another screen one rep can be you moving the weight, so wait for a second one.
-  if (screen !== "train") {
+  if (screen === "trial") {
+    if (!trialOn) return; // everyday movement
+    repTimes = [now];
+  } else if (screen === "set" && fresh) {
+    // Between sets one rep can be you moving the weight, so wait for a second one.
     early = [...early.filter(t => now - t < STILL_LIMIT), now];
     if (early.length < 2) return;
     repTimes = early;
-  } else repTimes = [now];
+    screen = "train";
+    scrollTo(0, 0);
+  } else if (screen === "train") repTimes = [now];
+  else return; // no exercise is open, so nothing counts
   early = [];
   mode = "set";
-  screen = "train";
   count = repTimes.length;
   restFrom = null;
-  message = "";
-  scrollTo(0, 0);
+  message = trialMessage = "";
   flash();
 }
 
 function flash() {
-  $("disc").classList.remove("hit");
-  void $("disc").offsetWidth; // restarts the animation
-  $("disc").classList.add("hit");
+  const disc = $(screen === "trial" ? "trial-disc" : "disc");
+  disc.classList.remove("hit");
+  void disc.offsetWidth; // restarts the animation
+  disc.classList.add("hit");
 }
 
 function endSet(byItself) {
   const last = repTimes[repTimes.length - 1];
+  const times = repTimes.slice(1).map((t, i) => Math.round((t - repTimes[i]) / 100) / 10); // seconds between reps
   mode = "idle";
   if (byItself && count < 2) {
-    message = "Skipped a single rep. Tap Done if you want to save just one.";
+    message = trialMessage = "Skipped a single rep. Tap Done if you want to save just one.";
+  } else if (screen === "trial") {
+    saved.pending.unshift({ id: String(Date.now()), at: Date.now(), reps: count, times });
+    trialMessage = "Set done. Go again, or say what it was below.";
+    save();
   } else {
     const today = setsToday(current);
     const set = {
       id: String(Date.now()), at: Date.now(), exercise: current.id, reps: count,
       kg: today.length ? today[today.length - 1].kg : "", // same weight as your last set today
-      times: repTimes.slice(1).map((t, i) => Math.round((t - repTimes[i]) / 100) / 10),
+      times,
     };
     saved.sets.push(set);
     message = "";
@@ -390,6 +498,25 @@ function endSet(byItself) {
   render();
 }
 
+// ---------------------------------------------------------------- Trial
+function switchTrial(on) {
+  if (!on && mode === "set") endSet(count < 2); // a single rep is not worth keeping
+  trialOn = on;
+  trialMessage = "";
+  render();
+}
+
+function confirmPending(set, exerciseId) {
+  const { id, at, reps, times } = set;
+  saved.pending = saved.pending.filter(s => s !== set);
+  const sameDay = saved.sets.filter(s => s.exercise === exerciseId && dayOf(s.at) === dayOf(at));
+  saved.sets.push({ id, at, exercise: exerciseId, reps, kg: sameDay.length ? sameDay[sameDay.length - 1].kg : "", times });
+  saved.sets.sort((a, b) => a.at - b.at);
+  save();
+  trialMessage = "Saved to your calendar. Tap the set there to add weight.";
+  render();
+}
+
 // ---------------------------------------------------------------- Calibration
 async function calibrate() {
   mode = "calibrate";
@@ -397,6 +524,10 @@ async function calibrate() {
   stoppedCalibration = false;
   restFrom = null;
   message = `Do ${CALIBRATE_REPS} slow, full reps.`;
+  saved.introDone = true;
+  save();
+  screen = "train";
+  scrollTo(0, 0);
   render();
   if (!await send(CMD.calibrate) && mode === "calibrate") {
     mode = "idle"; calibration = null; message = "The band did not answer. Try again."; render();
@@ -443,13 +574,14 @@ setInterval(tick, 250);
 function renderClock() {
   const rest = restFrom ? clock(Date.now() - restFrom) : "";
   $("rest").textContent = fresh && rest ? "Rest " + rest : "";
-  $("set-label").textContent = mode === "calibrate" ? "" : "Set " + (setsToday(current).length + 1) + (rest ? ", rest " + rest : "");
-  let text = message;
+  $("set-label").textContent = mode === "calibrate" ? "" : "Set " + (setsToday(current).length + 1) + " today" + (rest ? ", rest " + rest : "");
+  let text = screen === "trial" ? trialMessage || (trialOn ? "Go. It ends the set after 10 seconds without a rep." : "Move all you want. Switch it on when you start training.") : message;
   if (mode === "set" && connected) {
     const left = Math.ceil((STILL_LIMIT - (Date.now() - lastMove)) / 1000);
     if (left <= 5) text = "Set ends in " + Math.max(left, 1);
   }
-  if ($("msg").textContent !== text) $("msg").textContent = text;
+  const line = $(screen === "trial" ? "trial-msg" : "msg");
+  if (line.textContent !== text) line.textContent = text;
 }
 
 // ---------------------------------------------------------------- Drawing
@@ -460,30 +592,58 @@ function make(tag, props = {}, ...children) {
 }
 
 function render() {
-  for (const name of ["connect", "train", "set", "log", "moves"]) $(name + "-screen").hidden = screen !== name;
+  for (const name of ["connect", "intro", "library", "train", "set", "calendar", "trial", "progress", "band"]) $(name + "-screen").hidden = screen !== name;
   $("lost").hidden = connected || screen === "connect";
-  $("nav").hidden = screen === "connect" || mode !== "idle";
-  const tab = screen === "set" ? (fresh ? "train" : "log") : screen;
+  $("nav").hidden = screen === "connect" || screen === "intro" || (mode !== "idle" && screen !== "trial");
+  const tab = screen === "train" || (screen === "set" && fresh) ? "library" : screen === "set" ? "calendar" : screen;
   for (const b of $("nav").children) b.setAttribute("aria-current", b.dataset.go === tab ? "page" : "false");
-  const color = screen === "set" && openSetNow() ? exerciseOf(openSetNow()) : current;
+  const color = plateOf(screen === "set" && openSetNow() ? exerciseOf(openSetNow()) : screen === "progress" && progressOf ? progressOf : current);
   document.documentElement.style.setProperty("--plate", color.color);
   document.documentElement.style.setProperty("--on-plate", color.text);
-  if (screen === "train") renderTrain();
-  if (screen === "set") renderSet();
+  const draw = { library: renderLibrary, train: renderTrain, set: renderSet, calendar: renderCalendar, trial: renderTrial, progress: renderProgress, band: renderBand }[screen];
+  if (draw) draw();
   renderClock();
+  keepBackButtonInside();
+}
+
+function stat(value, name) { return make("div", {}, make("span", { className: "num", textContent: value }), name); }
+function colorTag(exercise) {
+  const tag = make("span", { className: "tag" });
+  tag.style.background = plateOf(exercise).color;
+  return tag;
+}
+function chip(name, on, onclick) {
+  const b = make("button", { className: "little", textContent: name, onclick });
+  b.setAttribute("aria-pressed", on);
+  return b;
+}
+const setsOf = exercise => saved.sets.filter(s => s.exercise === exercise.id);
+
+function renderLibrary() {
+  const text = $("find").value.trim().toLowerCase();
+  const found = EXERCISES.filter(e => (filter === "All" || e.muscle === filter) && e.name.toLowerCase().includes(text));
+  $("filters").replaceChildren(...["All", ...Object.keys(MUSCLES)].map(name => chip(name, filter === name, () => { filter = name; const x = $("filters").scrollLeft; render(); $("filters").scrollLeft = x; })));
+  const about = e => {
+    const last = setsOf(e).at(-1);
+    return last ? `Last time ${last.reps} ${repWord(last.reps)}${kgOf(last) ? ", " + kgOf(last) + " kg" : ""}` : e.ready ? "No sets yet" : e.muscle;
+  };
+  const words = e => make("div", {}, make("b", { textContent: e.name }), make("br"), make("span", { className: "soft small", textContent: about(e) }));
+  $("ready-list").replaceChildren(...found.filter(e => e.ready).map(e => make("button", { className: "row", onclick: () => openExercise(e) }, colorTag(e), words(e))));
+  $("waiting-list").replaceChildren(...found.filter(e => !e.ready).map(e => make("div", { className: "row waiting" }, colorTag(e), words(e))));
+  $("waiting").hidden = !found.some(e => !e.ready);
+  $("none-found").hidden = found.length > 0;
 }
 
 function renderTrain() {
   const cal = mode === "calibrate", n = cal ? calibration.done : count;
   $("train-title").textContent = cal ? "Calibrating " + current.name.toLowerCase() : current.name;
-  const choices = EXERCISES.filter(e => e.ready);
-  $("chips").hidden = mode !== "idle" || choices.length < 2;
-  $("chips").replaceChildren(...choices.map(e => {
-    const b = make("button", { className: "little", textContent: e.name, onclick: () => chooseExercise(e) });
-    b.setAttribute("aria-pressed", e === current);
-    b.disabled = !connected;
-    return b;
-  }));
+  $("to-library").hidden = mode !== "idle";
+  const sets = setsOf(current), weighed = sets.filter(kgOf), paced = sets.filter(s => s.times.length);
+  $("averages").hidden = mode !== "idle" || !sets.length;
+  $("average-stats").replaceChildren(
+    stat(round(mean(sets.map(s => s.reps))) || "–", "reps"),
+    stat(weighed.length ? round(mean(weighed.map(kgOf))) : "–", "kg"),
+    stat(paced.length ? mean(paced.map(s => mean(s.times))).toFixed(1) + " s" : "–", "per rep"));
   $("disc").classList.toggle("calibrating", cal);
   document.querySelectorAll(".arc").forEach((arc, i) => arc.classList.toggle("done", i < n));
   $("count").textContent = n;
@@ -495,12 +655,15 @@ function renderTrain() {
   $("calibrate").textContent = cal ? "Stop calibrating" : "Calibrate";
 }
 
-async function chooseExercise(e) {
-  const before = current;
+async function openExercise(e) {
+  const changed = e !== current;
   current = e;
-  message = "";
-  render();
-  if (!await send(e.command)) { current = before; message = "The band did not answer. Try again."; }
+  if (changed) restFrom = null;
+  message = !connected ? "Connect the band to start counting."
+    : e.id in saved.calibratedAt || setsOf(e).length ? "Start lifting. It counts by itself." : "First time? Tap Calibrate so it learns how you move.";
+  go("train");
+  if (!connected || EXERCISES.filter(x => x.ready).length < 2) return; // with one exercise there is nothing to switch
+  if (!await send(e.command)) message = "The band did not answer. Go back and pick the exercise again.";
   await resetBoard();
   render();
 }
@@ -515,7 +678,7 @@ function slowdown(times) { // percent, first three gaps against the last three
 function renderSet() {
   const set = openSetNow(), slower = slowdown(set.times), pace = set.times.length ? mean(set.times).toFixed(1) : null;
   $("set-title").textContent = exerciseOf(set).name;
-  $("rest").hidden = $("next-bar").hidden = !fresh;
+  $("rest").hidden = $("next-bar").hidden = $("another").hidden = !fresh;
   $("back").hidden = fresh;
   $("set-reps").textContent = $("reps-value").textContent = set.reps;
   $("set-unit").textContent = repWord(set.reps);
@@ -534,83 +697,197 @@ function renderSet() {
       return make("div", {}, bar, set.times.length > 14 ? "" : t.toFixed(1));
     }));
   }
-  const stat = (value, name) => make("div", {}, make("span", { className: "num", textContent: value }), name);
   $("stats").replaceChildren(
     stat(pace ? pace + " s" : "–", "per rep"),
     stat(set.times.length ? clock(set.times.reduce((a, b) => a + b, 0) * 1000) : "–", "first to last rep"),
     stat(slower === null ? "–" : Math.abs(slower) + "%", slower === null ? "slowdown, from 7 reps" : slower < 0 ? "faster at the end" : "slower at the end"));
 }
 
-function weightInput(set, el) {
-  el.oninput = () => {
-    if (/^\d*[.,]?\d*$/.test(el.value)) { set.kg = el.value; save(); }
-    else el.value = set.kg;
-  };
-}
+function renderCalendar() {
+  const now = new Date(), thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const first = saved.sets.length ? new Date(Math.min(...saved.sets.map(s => s.at))) : now;
+  $("month-name").textContent = month.toLocaleDateString("en-GB", { month: "long", year: month.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  $("month-before").disabled = month <= new Date(first.getFullYear(), first.getMonth(), 1);
+  $("month-after").disabled = month >= thisMonth;
+  const musclesOf = sets => Object.keys(MUSCLES).filter(m => sets.some(s => exerciseOf(s).muscle === m));
 
-function renderLog() {
-  const days = new Map();
-  for (const set of [...saved.sets].reverse()) {
-    const day = dayOf(set.at);
-    if (!days.has(day)) days.set(day, []);
-    days.get(day).unshift(set);
+  const cells = [];
+  const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  for (let nr = 1; nr <= length; nr++) {
+    const date = new Date(month.getFullYear(), month.getMonth(), nr), name = date.toDateString();
+    const muscles = musclesOf(saved.sets.filter(s => dayOf(s.at) === name));
+    const dots = make("span", { className: "dots" }, ...muscles.map(m => { const i = make("i"); i.style.background = MUSCLES[m].color; return i; }));
+    const cell = make("button", { className: muscles.length ? "has" : "", disabled: date > now, onclick: () => { day = name; render(); } }, make("span", { textContent: nr }), dots);
+    cell.setAttribute("aria-label", date.toLocaleDateString("en-GB", { day: "numeric", month: "long" }) + ", " + (muscles.join(" and ") || "no workout"));
+    cell.setAttribute("aria-pressed", name === day);
+    if (nr === 1) cell.style.gridColumnStart = (date.getDay() + 6) % 7 + 1; // weeks start on Monday
+    cells.push(cell);
   }
-  $("days").replaceChildren(...[...days].map(([day, sets]) => {
-    const title = day === dayOf(Date.now()) ? "Today"
-      : new Date(sets[0].at).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    const box = make("div", { className: "day" }, make("h2", { textContent: title }));
-    for (const e of EXERCISES) {
-      const rows = sets.filter(s => s.exercise === e.id);
-      if (!rows.length) continue;
-      const tag = make("span", { className: "tag" });
-      tag.style.background = e.color;
-      const body = make("tbody", {}, ...rows.map((s, i) => {
-        const kg = make("input", { value: s.kg, placeholder: "–", inputMode: "decimal", maxLength: 6, ariaLabel: `Weight in kg, ${e.name} set ${i + 1}` });
-        weightInput(s, kg);
-        const more = make("button", { textContent: s.times.length ? mean(s.times).toFixed(1) + " s" : "–", ariaLabel: `${e.name} set ${i + 1}, show details`,
-          onclick: () => { openSet(s.id, false); render(); } });
-        return make("tr", {}, make("td", { textContent: i + 1 }), make("td", { textContent: s.reps }), make("td", {}, kg), make("td", {}, more));
-      }));
-      const widths = ["15%", "19%", "36%", "30%"];
-      const head = make("tr", {}, ...["Set", "Reps", "Weight, kg", "Per rep"].map((t, i) => {
-        const th = make("th", { textContent: t, scope: "col" });
-        th.style.width = widths[i];
-        return th;
-      }));
-      box.append(make("div", {}, make("h3", {}, tag, e.name), make("table", {}, make("thead", {}, head), body)));
-    }
-    return box;
-  }));
-  if (!saved.sets.length) $("days").append(make("p", { textContent: "No sets yet. Finish one and it lands here." }));
+  $("days").replaceChildren(...["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => make("span", { textContent: d })), ...cells);
+
+  const sets = saved.sets.filter(s => dayOf(s.at) === day);
+  $("day-name").textContent = day === now.toDateString() ? "Today" : new Date(day).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  $("day-muscles").textContent = musclesOf(sets).join(", ");
+  if (!sets.length) {
+    $("day").replaceChildren(make("p", { className: "soft", textContent: !saved.sets.length ? "No sets yet. Finish one and it lands here." : day === now.toDateString() ? "Nothing yet today." : "Rest day. Nothing was tracked." }));
+    return;
+  }
+  const times = sets.flatMap(s => s.times), lifted = sum(sets.map(s => s.reps * kgOf(s)));
+  const start = Math.min(...sets.map(s => s.at - sum(s.times) * 1000)), minutes = Math.max(1, Math.round((Math.max(...sets.map(s => s.at)) - start) / 60000));
+  const stats = make("div", { className: "stats" },
+    stat(sets.length, sets.length === 1 ? "set" : "sets"), stat(sum(sets.map(s => s.reps)), "reps"), stat(lifted ? Math.round(lifted) : "–", "kg lifted"),
+    stat(minutes + " min", "start to end"), stat(times.length ? mean(times).toFixed(1) + " s" : "–", "per rep"), stat(Math.max(...sets.map(s => s.reps)), "most reps in a set"));
+  stats.style.rowGap = "16px";
+  $("day").replaceChildren(stats, ...EXERCISES.filter(e => sets.some(s => s.exercise === e.id)).map(e => make("div", {}, make("h3", { textContent: e.name }),
+    make("div", { className: "rows" }, ...sets.filter(s => s.exercise === e.id).map(s => make("button", { className: "row", onclick: () => { openSet(s.id, false); render(); } }, colorTag(e),
+      make("div", {}, make("b", { textContent: s.reps + " " + repWord(s.reps) }), make("br"), make("span", { className: "soft small", textContent: kgOf(s) ? kgOf(s) + " kg" : "Tap to add weight" })),
+      make("span", { className: "soft", textContent: s.times.length ? mean(s.times).toFixed(1) + " s per rep" : "" })))))));
 }
 
-function renderMoves() {
-  $("moves").replaceChildren(...EXERCISES.map(e => {
-    const tag = make("span", { className: "tag" }), at = saved.calibratedAt[e.id];
-    tag.style.background = e.color;
-    const status = !e.ready ? "Coming later. The band can't count it yet."
-      : at ? "Last calibrated " + new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Default settings";
-    return make("div", { className: "move" }, tag, make("div", {}, make("b", { textContent: e.name }), make("br"), make("span", { className: "soft small", textContent: status })));
+function renderTrial() {
+  const counting = mode === "set";
+  $("power").setAttribute("aria-checked", trialOn);
+  $("power").disabled = !connected && !trialOn;
+  $("power-text").textContent = trialOn ? "Training is on" : "Training is off";
+  $("trial-title").textContent = trialOn ? "Counting" : "Not counting";
+  $("trial-disc").classList.toggle("off", !trialOn);
+  $("trial-count").textContent = trialOn ? count : "–";
+  $("trial-count").classList.toggle("long", count > 99);
+  $("trial-unit").textContent = trialOn ? repWord(count) : "off";
+  $("trial-done").hidden = !counting;
+  $("pending").hidden = !saved.pending.length;
+  const ids = saved.pending.map(s => s.id).join();
+  if ($("pending-list").dataset.ids === ids) return; // keep an open menu open while reps come in
+  $("pending-list").dataset.ids = ids;
+  $("pending-list").replaceChildren(...saved.pending.map(set => {
+    const pick = make("select", { ariaLabel: "Exercise" }, ...EXERCISES.map(e => make("option", { value: e.id, textContent: e.name })));
+    const when = dayOf(set.at) === dayOf(Date.now()) ? "" : new Date(set.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " ";
+    return make("div", { className: "pending" },
+      make("p", {}, make("b", { textContent: `${set.reps} ${repWord(set.reps)}` }), make("span", { className: "soft small", textContent: " at " + when + new Date(set.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) })),
+      make("div", {}, pick, make("button", { className: "little main", textContent: "Confirm", onclick: () => confirmPending(set, pick.value) }),
+        make("button", { className: "little", textContent: "Discard", onclick: () => { saved.pending = saved.pending.filter(s => s !== set); save(); render(); } })));
+  }));
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+function svg(tag, attributes, text) {
+  const el = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+// One point per workout day, oldest first.
+function lineChart(name, values, unit, empty) {
+  const box = make("div", { className: "chart" }, make("p", {}, name, make("span", { className: "soft small", textContent: values.length > 1 ? `last ${values.length} workouts` : "" })));
+  if (values.length < 2) { box.append(make("span", { className: "soft", textContent: empty })); return box; }
+  const low = Math.min(...values), high = Math.max(...values);
+  const points = values.map((v, i) => [6 + i * 338 / (values.length - 1), high === low ? 66 : 92 - (v - low) / (high - low) * 56]);
+  const [x, y] = points.at(-1), color = plateOf(progressOf).color;
+  const picture = svg("svg", { viewBox: "0 0 350 110", role: "img", "aria-label": `${name}: ${values.map(v => v + unit).join(", ")}` });
+  picture.append(
+    svg("path", { d: "M0 104H350", stroke: "#3a3c41" }),
+    svg("path", { d: "M" + points.map(p => p.map(round).join(" ")).join("L"), fill: "none", stroke: color, "stroke-width": 3, "stroke-linejoin": "round" }),
+    svg("circle", { cx: x, cy: y, r: 6, fill: color, stroke: "#17181a", "stroke-width": 2 }),
+    svg("text", { x: 0, y: points[0][1] - 12, fill: "#c3c5c9", "font-size": 15 }, values[0] + unit),
+    svg("text", { x: 350, y: y - 14, "text-anchor": "end", fill: "#f3f2ee", "font-size": 17, "font-weight": 600 }, values.at(-1) + unit));
+  box.append(picture);
+  return box;
+}
+
+function renderProgress() {
+  const used = EXERCISES.filter(e => setsOf(e).length);
+  $("progress-chips").hidden = used.length < 2;
+  if (!used.length) { $("progress").replaceChildren(make("p", { textContent: "Finish a set and your progress starts here." })); return; }
+  if (!used.includes(progressOf)) { progressOf = used.includes(current) ? current : used[0]; return render(); }
+  $("progress-chips").replaceChildren(...used.map(e => chip(e.name, e === progressOf, () => { progressOf = e; render(); })));
+
+  const sets = setsOf(progressOf), name = progressOf.name.toLowerCase(), weighed = sets.filter(kgOf);
+  const bestPerDay = (list, value) => {
+    const days = new Map();
+    for (const s of list) days.set(dayOf(s.at), Math.max(days.get(dayOf(s.at)) ?? 0, value(s)));
+    return [...days.values()].slice(-8);
+  };
+  const bests = make("div", { className: "stats" }, stat(weighed.length ? Math.max(...weighed.map(kgOf)) : "–", "kg"), stat(Math.max(...sets.map(s => s.reps)), "reps in a set"), stat(sets.length, sets.length === 1 ? "set" : "sets"));
+
+  const monday = new Date();
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+  const weeks = Array.from({ length: 6 }, (_, i) => {
+    const from = new Date(monday), to = new Date(monday);
+    from.setDate(from.getDate() - (5 - i) * 7);
+    to.setDate(to.getDate() - (4 - i) * 7);
+    return { from, reps: sum(saved.sets.filter(s => s.at >= from && s.at < to).map(s => s.reps)) };
+  });
+  const most = Math.max(...weeks.map(w => w.reps), 1);
+  const bars = make("div", { className: "weeks" }, ...weeks.map(w => {
+    const bar = make("i");
+    bar.style.height = Math.max(2, w.reps / most * 96) + "px";
+    return make("div", {}, String(w.reps), bar, w.from.toLocaleDateString("en-GB", { day: "numeric", month: "numeric" }));
+  }));
+  bars.setAttribute("role", "img");
+  bars.setAttribute("aria-label", "Reps per week: " + weeks.map(w => w.reps).join(", "));
+
+  $("progress").replaceChildren(
+    lineChart("Heaviest weight", bestPerDay(weighed, kgOf), " kg", `Add weight to ${name} sets on two different days and a line shows up here.`),
+    lineChart("Most reps in a set", bestPerDay(sets, s => s.reps), "", `Train ${name} on two different days and a line shows up here.`),
+    make("div", { className: "chart" }, make("p", {}, "Personal bests"), bests),
+    make("div", { className: "chart" }, make("p", {}, "Reps per week, all exercises"), bars, make("span", { className: "soft small", textContent: "Each bar starts on the Monday below it." })),
+    make("p", { className: "soft small", textContent: "Quality and range come when the band can measure them." }));
+}
+
+function renderBand() {
+  $("band-state").textContent = connected ? "Connected" : "Not connected";
+  $("band-more").textContent = connected ? device.name || "RepCounter" : "Wear it, turn it on and tap Reconnect.";
+  $("moves").replaceChildren(...EXERCISES.filter(e => e.ready).map(e => {
+    const at = saved.calibratedAt[e.id];
+    const status = at ? "Last calibrated " + new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Default settings";
+    return make("div", { className: "row" }, colorTag(e), make("div", {}, make("b", { textContent: e.name }), make("br"), make("span", { className: "soft small", textContent: status })),
+      make("button", { className: "little", textContent: "Calibrate", disabled: !connected, onclick: async () => { await openExercise(e); calibrate(); } }));
   }));
 }
 
 // ---------------------------------------------------------------- Buttons
 function go(name) {
+  if (screen === "trial" && name !== "trial") switchTrial(false); // so it can't be left on by mistake
   screen = name;
+  trialMessage = "";
   scrollTo(0, 0);
-  if (name === "log") renderLog();
-  if (name === "moves") renderMoves();
   render();
 }
+
+// The phone's back button goes to the exercise list first, and leaves the app from there.
+function keepBackButtonInside() {
+  if (!["connect", "intro", "library"].includes(screen) && !history.state?.inside) history.pushState({ inside: true }, "");
+}
+addEventListener("popstate", () => {
+  if (["connect", "intro", "library"].includes(screen)) return;
+  if (mode !== "idle") return keepBackButtonInside(); // don't lose a set by mistake
+  go(screen === "set" && !fresh ? "calendar" : "library");
+});
 for (const b of $("nav").children) b.onclick = () => go(b.dataset.go);
+$("find").oninput = renderLibrary;
+$("to-library").onclick = $("another").onclick = () => go("library");
 $("connect").onclick = () => connect(false);
 $("connect-all").onclick = () => connect(true);
 $("reconnect").onclick = () => connect(false);
-$("look").onclick = () => go("log");
+$("look").onclick = () => go("library");
+$("intro-calibrate").onclick = () => calibrate();
+$("intro-skip").onclick = () => { saved.introDone = true; save(); openExercise(EXERCISES[0]); };
+$("power").onclick = () => switchTrial(!trialOn);
+$("trial-done").onclick = () => endSet(false);
+$("month-before").onclick = () => moveMonth(-1);
+$("month-after").onclick = () => moveMonth(1);
+function moveMonth(by) {
+  month = new Date(month.getFullYear(), month.getMonth() + by, 1);
+  const inMonth = saved.sets.filter(s => new Date(s.at).getMonth() === month.getMonth() && new Date(s.at).getFullYear() === month.getFullYear());
+  day = inMonth.length ? dayOf(inMonth.at(-1).at) : month.toDateString();
+  render();
+}
 $("done").onclick = () => endSet(false);
 $("reset").onclick = () => { mode = "idle"; count = 0; repTimes = []; message = "Back to zero."; resetBoard(); render(); };
 $("calibrate").onclick = () => mode === "calibrate" ? stopCalibrating("Stopped.") : calibrate();
-$("back").onclick = () => go("log");
+$("back").onclick = () => go("calendar");
 $("next").onclick = () => { message = "Ready when you are."; go("train"); };
 
 function changeReps(by) { const set = openSetNow(); set.reps = Math.max(1, set.reps + by); save(); render(); }
@@ -635,7 +912,7 @@ $("delete").onclick = () => {
   saved.sets = saved.sets.filter(s => s.id !== openId);
   save();
   message = "Set deleted.";
-  go(fresh ? "train" : "log");
+  go(fresh ? "train" : "calendar");
 };
 
 if (!navigator.bluetooth) {
